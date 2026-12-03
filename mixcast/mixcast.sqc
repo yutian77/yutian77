@@ -1,0 +1,679 @@
+/*
+ * mixcast.sqc
+ * 钢水混浇差异评估 - DB2 Pro*C/C++ 主程序
+ *
+ * 用法：
+ *   mixcast --prev H2024120101 --next H2024120102 [--grade Q345B]
+ *           [--tundish TD01] [--alpha 0.6] [--db DBNAME] [--user U] [--pwd P]
+ *           [--dry-run]
+ *
+ * 处理流程：
+ *   1. 读取 ELEM_WEIGHT（受控元素清单、权重、最小尺度、硬阈值）
+ *   2. 读取 GRADE_SPEC（后炉目标钢种的元素公差）
+ *   3. 读取前后两炉 HEAT_COMPOSITION 实际成分
+ *   4. 无量纲化比较 -> 单元素影响 -> 综合差异指数 -> 分级
+ *   5. 打印评估报告，并写入 MIX_EVAL_RESULT / MIX_EVAL_DETAIL
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <math.h>
+#include <time.h>
+
+#include "mixcast_model.h"
+
+EXEC SQL INCLUDE SQLCA;
+
+EXEC SQL BEGIN DECLARE SECTION;
+VARCHAR h_db[64];
+VARCHAR h_user[64];
+VARCHAR h_pwd[64];
+
+VARCHAR h_prev_heat[32];
+VARCHAR h_next_heat[32];
+VARCHAR h_tundish[32];
+VARCHAR h_grade[32];
+short   h_grade_ind;
+
+VARCHAR h_heat_no[32];
+VARCHAR h_elem_cd[16];
+double  h_elem_val;
+short   h_elem_val_ind;
+
+VARCHAR h_spec_elem[16];
+double  h_low;
+double  h_up;
+short   h_low_ind;
+short   h_up_ind;
+
+VARCHAR h_cfg_elem[16];
+double  h_cfg_weight;
+double  h_cfg_scale_min;
+double  h_cfg_hard;
+short   h_cfg_scale_min_ind;
+short   h_cfg_hard_ind;
+
+VARCHAR h_level_name[32];
+VARCHAR h_action[128];
+int     h_level;
+double  h_level_low;
+double  h_level_up;
+short   h_level_up_ind;
+
+double  h_d_index;
+double  h_d_mean;
+double  h_d_max;
+VARCHAR h_dom_elem[16];
+VARCHAR h_maxd_elem[16];
+int     h_elem_cnt;
+VARCHAR h_eval_id[48];
+
+VARCHAR h_detail_elem[16];
+double  h_val_prev;
+double  h_val_next;
+short   h_val_prev_ind;
+short   h_val_next_ind;
+double  h_scale;
+double  h_delta;
+double  h_detail_w;
+double  h_impact;
+double  h_contrib;
+VARCHAR h_flag[12];
+EXEC SQL END DECLARE SECTION;
+
+EXEC SQL DECLARE c_cfg CURSOR FOR
+    SELECT ELEMENT_CD, WEIGHT, SCALE_MIN, HARD_DELTA
+      FROM ELEM_WEIGHT;
+
+EXEC SQL DECLARE c_spec CURSOR FOR
+    SELECT ELEMENT_CD, LOWER_LIM, UPPER_LIM
+      FROM GRADE_SPEC
+     WHERE GRADE_CD = :h_grade;
+
+EXEC SQL DECLARE c_comp CURSOR FOR
+    SELECT ELEMENT_CD, ELEM_VAL
+      FROM HEAT_COMPOSITION
+     WHERE HEAT_NO = :h_heat_no;
+
+EXEC SQL DECLARE c_rule CURSOR FOR
+    SELECT LEVEL_NO, LEVEL_NAME, D_LOWER, D_UPPER, ACTION_DESC
+      FROM MIX_GRADE_RULE
+     ORDER BY D_LOWER;
+
+/* ------------------------------------------------------------------ */
+/* 基础工具                                                            */
+/* ------------------------------------------------------------------ */
+
+static void trim_inplace(char *s)
+{
+    size_t len = strlen(s);
+    while (len > 0 && isspace((unsigned char)s[len - 1])) {
+        s[--len] = '\0';
+    }
+    while (*s != '\0' && isspace((unsigned char)*s)) {
+        memmove(s, s + 1, strlen(s));
+    }
+}
+
+static void upper_inplace(char *s)
+{
+    for (; *s != '\0'; s++) {
+        *s = (char)toupper((unsigned char)*s);
+    }
+}
+
+/* VARCHAR 宿主变量赋值，cap 为业务允许的最大字符数 */
+#define SET_VC(v, s, cap) do { \
+    size_t _n = strlen(s); \
+    if (_n > (size_t)(cap)) { \
+        _n = (size_t)(cap); \
+    } \
+    memcpy((v).data, (s), _n); \
+    (v).length = (short)_n; \
+} while (0)
+
+/* 将 VARCHAR 宿主变量转换为 C 字符串 */
+#define VC_TO_STR(v, out, outsz) do { \
+    size_t _n = ((v).length > 0) ? (size_t)(v).length : 0; \
+    if (_n >= (size_t)(outsz)) { \
+        _n = (size_t)(outsz) - 1; \
+    } \
+    memcpy((out), (v).data, _n); \
+    (out)[_n] = '\0'; \
+} while (0)
+
+/* 取 VARCHAR 值，去空白并转大写后写入数组 out */
+#define VC_NORMALIZE(v, out) do { \
+    size_t _n = ((v).length > 0) ? (size_t)(v).length : 0; \
+    if (_n >= sizeof(out)) { \
+        _n = sizeof(out) - 1; \
+    } \
+    memcpy((out), (v).data, _n); \
+    (out)[_n] = '\0'; \
+    trim_inplace(out); \
+    upper_inplace(out); \
+} while (0)
+
+static int ci_equal(const char *a, const char *b)
+{
+    while (*a != '\0' && *b != '\0') {
+        if (toupper((unsigned char)*a) != toupper((unsigned char)*b)) {
+            return 0;
+        }
+        a++;
+        b++;
+    }
+    return (*a == '\0' && *b == '\0');
+}
+
+static void db_fatal(const char *msg)
+{
+    fprintf(stderr, "[DB ERROR] %s (sqlcode=%ld): %.70s\n",
+            msg, (long)sqlca.sqlcode, sqlca.sqlerrmc);
+    exit(1);
+}
+
+/* ------------------------------------------------------------------ */
+/* 数据装载                                                            */
+/* ------------------------------------------------------------------ */
+
+static int load_cfg(McElemResult *items, int max)
+{
+    int n = 0;
+
+    EXEC SQL OPEN c_cfg;
+    if (sqlca.sqlcode < 0) {
+        db_fatal("OPEN c_cfg");
+    }
+
+    for (;;) {
+        EXEC SQL FETCH c_cfg
+             INTO :h_cfg_elem, :h_cfg_weight,
+                  :h_cfg_scale_min:h_cfg_scale_min_ind,
+                  :h_cfg_hard:h_cfg_hard_ind;
+        if (sqlca.sqlcode == 100) {
+            break;
+        }
+        if (sqlca.sqlcode < 0) {
+            db_fatal("FETCH c_cfg");
+        }
+        if (n >= max) {
+            break;
+        }
+
+        memset(&items[n], 0, sizeof(McElemResult));
+        VC_NORMALIZE(h_cfg_elem, items[n].cd);
+        items[n].weight = h_cfg_weight;
+        items[n].scale_min = (h_cfg_scale_min_ind < 0) ? 0.0 : h_cfg_scale_min;
+        items[n].hard_delta = (h_cfg_hard_ind < 0) ? 0.0 : h_cfg_hard;
+        n++;
+    }
+
+    EXEC SQL CLOSE c_cfg;
+    return n;
+}
+
+static int load_spec(const char *grade, McSpec *specs, int max)
+{
+    int n = 0;
+
+    SET_VC(h_grade, grade, 31);
+
+    EXEC SQL OPEN c_spec;
+    if (sqlca.sqlcode < 0) {
+        db_fatal("OPEN c_spec");
+    }
+
+    for (;;) {
+        EXEC SQL FETCH c_spec
+             INTO :h_spec_elem, :h_low:h_low_ind, :h_up:h_up_ind;
+        if (sqlca.sqlcode == 100) {
+            break;
+        }
+        if (sqlca.sqlcode < 0) {
+            db_fatal("FETCH c_spec");
+        }
+        if (n >= max) {
+            break;
+        }
+
+        memset(&specs[n], 0, sizeof(McSpec));
+        VC_NORMALIZE(h_spec_elem, specs[n].cd);
+        specs[n].lower = (h_low_ind < 0) ? 0.0 : h_low;
+        specs[n].upper = (h_up_ind < 0) ? 0.0 : h_up;
+        specs[n].has = (h_up_ind >= 0 && specs[n].upper > specs[n].lower);
+        n++;
+    }
+
+    EXEC SQL CLOSE c_spec;
+    return n;
+}
+
+static int find_spec(const McSpec *specs, int n, const char *cd)
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        if (ci_equal(specs[i].cd, cd) && specs[i].has) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int find_item(McElemResult *items, int n, const char *cd)
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        if (ci_equal(items[i].cd, cd)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* side: 0=前炉, 1=后炉 */
+static int load_comp(const char *heat, McElemResult *items, int n, int side)
+{
+    int cnt = 0;
+
+    SET_VC(h_heat_no, heat, 31);
+
+    EXEC SQL OPEN c_comp;
+    if (sqlca.sqlcode < 0) {
+        db_fatal("OPEN c_comp");
+    }
+
+    for (;;) {
+        char cd[MC_CD_LEN];
+        int idx;
+
+        EXEC SQL FETCH c_comp INTO :h_elem_cd, :h_elem_val:h_elem_val_ind;
+        if (sqlca.sqlcode == 100) {
+            break;
+        }
+        if (sqlca.sqlcode < 0) {
+            db_fatal("FETCH c_comp");
+        }
+        if (h_elem_val_ind < 0) {
+            continue;
+        }
+
+        VC_NORMALIZE(h_elem_cd, cd);
+        idx = find_item(items, n, cd);
+        if (idx < 0) {
+            continue;   /* 不在受控元素清单中的元素忽略 */
+        }
+
+        if (side == 0) {
+            items[idx].val_prev = h_elem_val;
+            items[idx].has_prev = 1;
+        } else {
+            items[idx].val_next = h_elem_val;
+            items[idx].has_next = 1;
+        }
+        cnt++;
+    }
+
+    EXEC SQL CLOSE c_comp;
+    return cnt;
+}
+
+static int load_rules(McGradeRule *rules, int max)
+{
+    int n = 0;
+
+    EXEC SQL OPEN c_rule;
+    if (sqlca.sqlcode < 0) {
+        db_fatal("OPEN c_rule");
+    }
+
+    for (;;) {
+        EXEC SQL FETCH c_rule
+             INTO :h_level, :h_level_name, :h_level_low,
+                  :h_level_up:h_level_up_ind, :h_action;
+        if (sqlca.sqlcode == 100) {
+            break;
+        }
+        if (sqlca.sqlcode < 0) {
+            db_fatal("FETCH c_rule");
+        }
+        if (n >= max) {
+            break;
+        }
+
+        memset(&rules[n], 0, sizeof(McGradeRule));
+        rules[n].level_no = h_level;
+        VC_TO_STR(h_level_name, rules[n].name, sizeof(rules[n].name));
+        rules[n].d_lower = h_level_low;
+        rules[n].d_upper = (h_level_up_ind < 0) ? 0.0 : h_level_up;
+        VC_TO_STR(h_action, rules[n].action, sizeof(rules[n].action));
+        n++;
+    }
+
+    EXEC SQL CLOSE c_rule;
+    return n;
+}
+
+static int find_rule_by_level(const McGradeRule *rules, int n, int level)
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        if (rules[i].level_no == level) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* ------------------------------------------------------------------ */
+/* 主流程                                                              */
+/* ------------------------------------------------------------------ */
+
+static void usage(const char *prog)
+{
+    printf(
+        "用法: %s --prev <前炉号> --next <后炉号> [选项]\n"
+        "选项:\n"
+        "  --prev    <heat>   前炉炉次号（必填）\n"
+        "  --next    <heat>   后炉炉次号（必填）\n"
+        "  --grade   <grade>  目标钢种；缺省取后炉在 HEAT_MASTER 中的钢种\n"
+        "  --tundish <no>     中间包号（可空）\n"
+        "  --alpha   <0..1>   最坏元素权重，默认 %.2f\n"
+        "  --db      <name>   DB2 数据库别名，默认取环境变量 DB2_DBNAME\n"
+        "  --user    <user>   用户名，默认取环境变量 DB2_USER\n"
+        "  --pwd     <pwd>    密码，默认取环境变量 DB2_PASSWORD\n"
+        "  --dry-run          只评估打印，不写结果表\n",
+        prog, MC_DEFAULT_ALPHA);
+}
+
+int main(int argc, char **argv)
+{
+    const char *prev = NULL;
+    const char *next = NULL;
+    const char *grade_arg = NULL;
+    const char *tundish = "";
+    const char *db = getenv("DB2_DBNAME");
+    const char *user = getenv("DB2_USER");
+    const char *pwd = getenv("DB2_PASSWORD");
+
+    double alpha = MC_DEFAULT_ALPHA;
+    int dry_run = 0;
+    int i;
+    int n_cfg = 0;
+    int n_spec = 0;
+    int n_rule = 0;
+    int level = 0;
+    int ridx = -1;
+    char target_grade[MC_NAME_LEN];
+    char eval_id[48];
+    const char *level_name;
+    const char *level_action;
+
+    McElemResult items[MC_MAX_ELEM];
+    McSpec       specs[MC_MAX_ELEM];
+    McGradeRule  rules[MC_MAX_RULE];
+    McSummary    sum;
+
+    for (i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--prev") && i + 1 < argc) {
+            prev = argv[++i];
+        } else if (!strcmp(argv[i], "--next") && i + 1 < argc) {
+            next = argv[++i];
+        } else if (!strcmp(argv[i], "--grade") && i + 1 < argc) {
+            grade_arg = argv[++i];
+        } else if (!strcmp(argv[i], "--tundish") && i + 1 < argc) {
+            tundish = argv[++i];
+        } else if (!strcmp(argv[i], "--alpha") && i + 1 < argc) {
+            alpha = atof(argv[++i]);
+        } else if (!strcmp(argv[i], "--db") && i + 1 < argc) {
+            db = argv[++i];
+        } else if (!strcmp(argv[i], "--user") && i + 1 < argc) {
+            user = argv[++i];
+        } else if (!strcmp(argv[i], "--pwd") && i + 1 < argc) {
+            pwd = argv[++i];
+        } else if (!strcmp(argv[i], "--dry-run")) {
+            dry_run = 1;
+        } else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
+            usage(argv[0]);
+            return 0;
+        } else {
+            fprintf(stderr, "未知参数: %s\n", argv[i]);
+            usage(argv[0]);
+            return 2;
+        }
+    }
+
+    if (prev == NULL || next == NULL) {
+        fprintf(stderr, "必须指定 --prev 和 --next\n");
+        usage(argv[0]);
+        return 2;
+    }
+    if (db == NULL || *db == '\0') {
+        fprintf(stderr, "未指定数据库，请用 --db 或设置 DB2_DBNAME\n");
+        return 2;
+    }
+    if (alpha < 0.0 || alpha > 1.0) {
+        fprintf(stderr, "--alpha 必须在 0..1 之间\n");
+        return 2;
+    }
+
+    SET_VC(h_db, db, 63);
+    SET_VC(h_user, (user == NULL) ? "" : user, 63);
+    SET_VC(h_pwd, (pwd == NULL) ? "" : pwd, 63);
+
+    if (user != NULL && *user != '\0') {
+        EXEC SQL CONNECT TO :h_db USER :h_user USING :h_pwd;
+    } else {
+        EXEC SQL CONNECT TO :h_db;
+    }
+    if (sqlca.sqlcode < 0) {
+        db_fatal("CONNECT");
+    }
+
+    SET_VC(h_prev_heat, prev, 31);
+    SET_VC(h_next_heat, next, 31);
+    SET_VC(h_tundish, tundish, 31);
+
+    /* 目标钢种：优先命令行，否则取后炉钢种 */
+    if (grade_arg != NULL && *grade_arg != '\0') {
+        SET_VC(h_grade, grade_arg, 31);
+    } else {
+        EXEC SQL SELECT GRADE_CD
+                   INTO :h_grade:h_grade_ind
+                   FROM HEAT_MASTER
+                  WHERE HEAT_NO = :h_next_heat;
+        if (sqlca.sqlcode == 100 || h_grade_ind < 0) {
+            fprintf(stderr, "找不到后炉 %s 的钢种，请用 --grade 指定\n", next);
+            EXEC SQL CONNECT RESET;
+            return 3;
+        }
+        if (sqlca.sqlcode < 0) {
+            db_fatal("SELECT HEAT_MASTER");
+        }
+    }
+    VC_TO_STR(h_grade, target_grade, sizeof(target_grade));
+
+    n_cfg = load_cfg(items, MC_MAX_ELEM);
+    if (n_cfg <= 0) {
+        fprintf(stderr, "ELEM_WEIGHT 无受控元素配置，无法评估\n");
+        EXEC SQL CONNECT RESET;
+        return 4;
+    }
+
+    n_spec = load_spec(target_grade, specs, MC_MAX_ELEM);
+
+    load_comp(prev, items, n_cfg, 0);
+    load_comp(next, items, n_cfg, 1);
+
+    for (i = 0; i < n_cfg; i++) {
+        int sidx;
+        items[i].compared = (items[i].has_prev && items[i].has_next) ? 1 : 0;
+        if (!items[i].compared) {
+            continue;
+        }
+        sidx = find_spec(specs, n_spec, items[i].cd);
+        items[i].scale = mc_derive_scale(
+            items[i].val_prev, items[i].val_next,
+            (sidx >= 0) ? specs[sidx].lower : 0.0,
+            (sidx >= 0) ? specs[sidx].upper : 0.0,
+            (sidx >= 0) ? specs[sidx].has : 0,
+            items[i].scale_min);
+    }
+
+    mc_eval(items, n_cfg, alpha, &sum);
+
+    n_rule = load_rules(rules, MC_MAX_RULE);
+    level = mc_grade(&sum, rules, n_rule);
+    sum.level_no = level;
+    h_level = level;
+
+    ridx = find_rule_by_level(rules, n_rule, level);
+    level_name = (ridx >= 0) ? rules[ridx].name : mc_level_default_name(level);
+    level_action = (ridx >= 0) ? rules[ridx].action : mc_level_default_action(level);
+
+    /* ---------------- 打印评估报告 ---------------- */
+    printf("\n================ 钢水混浇差异评估 ================\n");
+    printf("前炉: %-16s 后炉: %-16s 中间包: %s\n",
+           prev, next, (tundish[0] != '\0') ? tundish : "-");
+    printf("目标钢种: %-16s 受控元素: %d 参与比较: %d\n",
+           target_grade, n_cfg, sum.elem_cnt);
+    printf("--------------------------------------------------\n");
+    printf("%-6s %10s %10s %10s %10s %8s %10s %8s\n",
+           "元素", "前炉值", "后炉值", "尺度S", "差异d", "权重w", "影响I", "贡献%");
+    for (i = 0; i < n_cfg; i++) {
+        if (!items[i].has_prev && !items[i].has_next) {
+            continue;
+        }
+        printf("%-6s %10.5f %10.5f %10.5f %10.3f %8.2f %10.3f %7.1f%%\n",
+               items[i].cd,
+               items[i].has_prev ? items[i].val_prev : 0.0,
+               items[i].has_next ? items[i].val_next : 0.0,
+               items[i].compared ? items[i].scale : 0.0,
+               items[i].compared ? items[i].delta : 0.0,
+               items[i].weight,
+               items[i].compared ? items[i].impact : 0.0,
+               items[i].compared ? items[i].contrib_pct : 0.0);
+    }
+
+    printf("--------------------------------------------------\n");
+    printf("综合差异指数 D = %.4f (alpha=%.2f, 最坏差异 Dmax=%.3f, 加权均值 Dmean=%.4f)\n",
+           sum.d_index, alpha, sum.d_max, sum.d_mean);
+    if (sum.dominant_idx >= 0) {
+        printf("最严重元素(影响最大): %s, I=%.3f, 占比 %.1f%%\n",
+               items[sum.dominant_idx].cd,
+               items[sum.dominant_idx].impact,
+               items[sum.dominant_idx].contrib_pct);
+    }
+    if (sum.max_delta_idx >= 0) {
+        printf("差异最大元素(无量纲): %s, delta=%.3f\n",
+               items[sum.max_delta_idx].cd,
+               items[sum.max_delta_idx].delta);
+    }
+    if (sum.escalate) {
+        printf("注意: 存在元素超过单元素硬阈值，等级已强制升级到 %d 级\n",
+               MC_ESCALATE_LEVEL);
+    }
+    printf("混浇差异等级: %d 级 - %s\n", level, level_name);
+    printf("建议措施: %s\n", level_action);
+    printf("==================================================\n");
+
+    if (sum.elem_cnt == 0) {
+        fprintf(stderr, "两炉没有可比较的元素，未写入结果\n");
+        EXEC SQL CONNECT RESET;
+        return 5;
+    }
+
+    if (dry_run) {
+        printf("(--dry-run 模式，未写库)\n");
+        EXEC SQL CONNECT RESET;
+        return 0;
+    }
+
+    /* ---------------- 写结果表 ---------------- */
+    /* 限制炉号长度，保证时间戳不被截断，EVAL_ID 仍可区分 */
+    snprintf(eval_id, sizeof(eval_id), "MC-%.10s-%.10s-%ld",
+             prev, next, (long)time(NULL));
+
+    SET_VC(h_eval_id, eval_id, 47);
+    h_d_index = sum.d_index;
+    h_d_mean = sum.d_mean;
+    h_d_max = sum.d_max;
+    h_elem_cnt = sum.elem_cnt;
+    if (sum.dominant_idx >= 0) {
+        SET_VC(h_dom_elem, items[sum.dominant_idx].cd, 15);
+    } else {
+        SET_VC(h_dom_elem, "", 15);
+    }
+    if (sum.max_delta_idx >= 0) {
+        SET_VC(h_maxd_elem, items[sum.max_delta_idx].cd, 15);
+    } else {
+        SET_VC(h_maxd_elem, "", 15);
+    }
+    SET_VC(h_level_name, level_name, 31);
+    SET_VC(h_action, level_action, 127);
+    SET_VC(h_grade, target_grade, 31);
+
+    EXEC SQL INSERT INTO MIX_EVAL_RESULT
+        (EVAL_ID, PREV_HEAT_NO, NEXT_HEAT_NO, TUNDISH_NO, TARGET_GRADE,
+         D_INDEX, D_MEAN, D_MAX, DOMINANT_ELEM, MAX_DELTA_ELEM,
+         LEVEL_NO, LEVEL_NAME, ACTION_DESC, ELEM_CNT, EVAL_TIME)
+        VALUES
+        (:h_eval_id, :h_prev_heat, :h_next_heat, :h_tundish, :h_grade,
+         :h_d_index, :h_d_mean, :h_d_max, :h_dom_elem, :h_maxd_elem,
+         :h_level, :h_level_name, :h_action, :h_elem_cnt, CURRENT TIMESTAMP);
+    if (sqlca.sqlcode < 0) {
+        db_fatal("INSERT MIX_EVAL_RESULT");
+    }
+
+    for (i = 0; i < n_cfg; i++) {
+        if (!items[i].has_prev && !items[i].has_next) {
+            continue;
+        }
+
+        SET_VC(h_detail_elem, items[i].cd, 15);
+
+        if (items[i].has_prev) {
+            h_val_prev = items[i].val_prev;
+            h_val_prev_ind = 0;
+        } else {
+            h_val_prev = 0.0;
+            h_val_prev_ind = -1;
+        }
+        if (items[i].has_next) {
+            h_val_next = items[i].val_next;
+            h_val_next_ind = 0;
+        } else {
+            h_val_next = 0.0;
+            h_val_next_ind = -1;
+        }
+
+        h_scale = items[i].compared ? items[i].scale : 0.0;
+        h_delta = items[i].delta;
+        h_detail_w = items[i].weight;
+        h_impact = items[i].impact;
+        h_contrib = items[i].contrib_pct;
+        SET_VC(h_flag, items[i].compared ? "OK" : "MISSING", 10);
+
+        EXEC SQL INSERT INTO MIX_EVAL_DETAIL
+            (EVAL_ID, ELEMENT_CD, VAL_PREV, VAL_NEXT, SCALE_VAL,
+             DELTA_DIM, WEIGHT_VAL, IMPACT_VAL, CONTRIB_PCT, COMPARE_FLAG)
+            VALUES
+            (:h_eval_id, :h_detail_elem, :h_val_prev:h_val_prev_ind,
+             :h_val_next:h_val_next_ind, :h_scale, :h_delta,
+             :h_detail_w, :h_impact, :h_contrib, :h_flag);
+        if (sqlca.sqlcode < 0) {
+            db_fatal("INSERT MIX_EVAL_DETAIL");
+        }
+    }
+
+    EXEC SQL COMMIT;
+    if (sqlca.sqlcode < 0) {
+        db_fatal("COMMIT");
+    }
+
+    printf("已写入 MIX_EVAL_RESULT / MIX_EVAL_DETAIL, EVAL_ID=%s\n", eval_id);
+
+    EXEC SQL CONNECT RESET;
+    return 0;
+}
