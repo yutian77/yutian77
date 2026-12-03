@@ -142,7 +142,8 @@ INSERT INTO GRADE_SPEC (GRADE_CD, ELEMENT_CD, LOWER_LIM, UPPER_LIM, TARGET_VAL) 
  ('Q345B', 'Al', 0.015, 0.045, 0.030),
  ('Q345B', 'Cr', 0.000, 0.300, 0.150),
  ('Q345B', 'Ni', 0.000, 0.300, 0.150),
- ('Q345B', 'Cu', 0.000, 0.300, 0.150),
+-- Cu 为残留元素：目标值 0、只有上限，LOWER_LIM 允许为 NULL
+ ('Q345B', 'Cu', NULL,  0.300, 0.000),
  ('Q345B', 'N',  0.000, 0.012, 0.006);
 
 -- 前炉 Q235B（低碳低锰）
