@@ -1,10 +1,10 @@
 -- =====================================================================
--- 无量纲混浇评估：元素权重与硬阈值配置
--- 适用：DB2（与原 f_pssm_mix_type.sqx 同一数据库）
+-- �����ٻ콽������Ԫ��Ȩ����Ӳ��ֵ����
+-- ���ã�DB2����ԭ f_pssm_mix_type.sqx ͬһ���ݿ⣩
 --
--- WEIGHT      : 冶金危害权重，只比较相对大小
--- SCALE_MIN   : 归一化尺度下限，单位 wt%
--- HARD_DELTA  : 单元素无量纲差异硬阈值，超过则等级强制升到 4 级
+-- WEIGHT      : ұ��Σ��Ȩ�أ�ֻ�Ƚ���Դ�С
+-- SCALE_MIN   : ��һ���߶����ޣ���λ wt%
+-- HARD_DELTA  : ��Ԫ�������ٲ���Ӳ��ֵ��������ȼ�ǿ������ 4 ��
 -- =====================================================================
 
 CREATE TABLE PSSM_ELM_WEIGHT (
@@ -16,7 +16,7 @@ CREATE TABLE PSSM_ELM_WEIGHT (
     CONSTRAINT PK_PSSM_ELM_WEIGHT PRIMARY KEY (ELM_CODE)
 );
 
--- 元素代码与原 TPSSMDA / TQMTS02 保持一致
+-- Ԫ�ش�����ԭ TPSSMDA / TQMTS02 ����һ��
 INSERT INTO PSSM_ELM_WEIGHT (ELM_CODE, ELM_NAME, WEIGHT, SCALE_MIN, HARD_DELTA)
 VALUES ('012', 'C',   1.0, 0.0100, 3.0);
 INSERT INTO PSSM_ELM_WEIGHT (ELM_CODE, ELM_NAME, WEIGHT, SCALE_MIN, HARD_DELTA)

@@ -1,59 +1,59 @@
 /* ****************************************************************************
 *	Copyright (c) Baosight Corporation 2012 . All Rights Reserved.
-*  	MG2SM ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½ÏµÍ³
+*  	MG2SM ±¦ÐÅÉú²úÖ´ÐÐÏµÍ³
 *****************************************************************************	
-*  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½			: f_pssm_mix_type
-*  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½			: ï¿½ï¿½ï¿½Ý³É·ï¿½ï¿½Ð¶Ï»ì½½ï¿½ï¿½ï¿½ï¿½(ï¿½Æ»ï¿½--ï¿½ï¿½ï¿½ï¿½ï¿½Ì¨Ö®Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½)(Êµï¿½ï¿½--Â¯ï¿½ï¿½È·ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ã¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½)
-*  ï¿½ï¿½×¢Ëµï¿½ï¿½			: 1ï¿½ï¿½ï¿½Ð¼ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½Îªï¿½ï¿½ï¿½Îµï¿½Ò»Â¯ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½Aï¿½ï¿½ï¿½ï¿½
-                              2ï¿½ï¿½ï¿½Ð¼ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½Ò²ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½Îµï¿½Ò»Â¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶Ï£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì¬ï¿½ï¿½1ï¿½ï¿½
-        1ï¿½ï¿½ï¿½ï¿½Ì¼Cï¿½ï¿½ï¿½0.08%ï¿½ï¿½
-        2ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Mnï¿½ï¿½ï¿½0.5%ï¿½ï¿½
-        3ï¿½ï¿½ï¿½ï¿½Í­Cuï¿½ï¿½ï¿½0.15%
-        4ï¿½ï¿½ï¿½ï¿½ï¿½Ñµï¿½ï¿½ï¿½PTiï¿½ï¿½ï¿½0.15%ï¿½ï¿½PtiÎªÔªï¿½ï¿½Ti+V+Ni+Nb+Cr+Mo
-        5ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Pï¿½ï¿½ï¿½0.03%
-        6ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½IFï¿½ï¿½ï¿½ï¿½IFï¿½Ö»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½2ï¿½ï¿½ï¿½ï¿½ï¿½Ö¼Çºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×¼ï¿½Ð¸ï¿½ï¿½ï¿½ÎªÐ¡ï¿½ï¿½2ï¿½Í´ï¿½ï¿½ï¿½2ï¿½Ä¹ï¿½Ïµï¿½ï¿½ 
-     ***ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½Cï¿½ï¿½ï¿½ï¿½
-         ***ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îºï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½Bï¿½ï¿½ï¿½ï¿½
-3ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¼ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½
-     *** ï¿½ï¿½ï¿½ï¿½L3ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òµï¿½Æ»ï¿½ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ì½½ï¿½ï¿½Ö¾Îª0(Ô­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½Õ°ï¿½)ï¿½ï¿½1ï¿½ï¿½2ï¿½ï¿½4Ê±ï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ë²»ï¿½ä¡£
-4ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ì½½ï¿½ï¿½Ö¾Îª3ï¿½ï¿½
-     4.1 ï¿½È½ï¿½Ç°ï¿½ï¿½Â¯ï¿½Î»ï¿½Ñ§ï¿½É·Ö¶Ôºï¿½Í­ï¿½ï¿½Çºï¿½Í­ï¿½ï¿½Í­Cuï¿½ï¿½ï¿½0.2%ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½IFï¿½ï¿½ï¿½ï¿½IFï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½2ï¿½ï¿½ï¿½ï¿½ï¿½Ö¼Çºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×¼ï¿½Ð¸ï¿½ï¿½ï¿½ÎªÐ¡ï¿½ï¿½2ï¿½Í´ï¿½ï¿½ï¿½2ï¿½Ä¹ï¿½Ïµï¿½ï¿½ ï¿½Ô¼ï¿½Ì¼Cï¿½ï¿½ï¿½0.08%ï¿½ï¿½ï¿½ï¿½Mnï¿½ï¿½ï¿½0.6%ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì¬ï¿½ï¿½2ï¿½ï¿½    
-    ***ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½7ï¿½ï¿½ï¿½ï¿½
-     4.2ï¿½È½ï¿½Ç°ï¿½ï¿½Â¯ï¿½Î»ï¿½Ñ§ï¿½É·Ö¶ï¿½Ì¼Cï¿½ï¿½ï¿½0.04%ï¿½ï¿½ï¿½ï¿½Mnï¿½ï¿½ï¿½0.3%ï¿½ï¿½ï¿½Ñµï¿½ï¿½ï¿½PTiï¿½ï¿½ï¿½0.04%ï¿½ï¿½PtiÎªÔªï¿½ï¿½Ti+V+Niï¿½ï¿½ï¿½ï¿½Ì¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½0.08ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì¬ï¿½ï¿½3ï¿½ï¿½  
-        ***ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½6ï¿½ï¿½ï¿½ï¿½
-            ***ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Cï¿½ï¿½Mnï¿½ï¿½PTiÎ´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½×¼ï¿½ï¿½Î§ï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½8ï¿½ï¿½ï¿½ï¿½
-                 ***ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Cï¿½ï¿½Mnï¿½ï¿½PTiÖ®Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½×¼ï¿½ï¿½Î§ï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½5ï¿½ï¿½ï¿½ï¿½
+*  ³ÌÐòÃû³Æ			: f_pssm_mix_type
+*  ³ÌÐòÃèÊö			: ¸ù¾Ý³É·ÖÅÐ¶Ï»ì½½·ÖÀà(¼Æ»®--´ó°üÉÏÌ¨Ö®Ç°¼ÆËã³öÀ´)(Êµ¼Ê--Â¯´ÎÈ·¶¨µÄÊ±ºòµ÷ÓÃ¼ÆËã³öÀ´)
+*  ±¸×¢ËµÃ÷			: 1¡¢ÖÐ¼ä°üµÚÒ»Â¯ÇÒÎª½½´ÎµÚÒ»Â¯´úÂëÎª¡°A¡±¡£
+                              2¡¢ÖÐ¼ä°üµÚÒ»Â¯ÇÒ²»ÊÇÎª½½´ÎµÚÒ»Â¯£¬°´ÕÕÒÔÏÂÌõ¼þÅÐ¶Ï£º£¨½¨Á¢¾²Ì¬±í1£©
+        1£©¡¢Ì¼CÏà²î0.08%£»
+        2£©¡¢ÃÌMnÏà²î0.5%£»
+        3£©¡¢Í­CuÏà²î0.15%
+        4£©¡¢îÑµ±Á¿PTiÏà²î0.15%£¨PtiÎªÔªËØTi+V+Ni+Nb+Cr+Mo
+        5£©¡¢Á×PÏà²î0.03%
+        6£©¡¢·ÇIF¸ÖÓëIF¸Ö»»°üÁ¬½½£¨2¸ö³ö¸Ö¼ÇºÅÔÚÁ¬Öý±ê×¼ÖÐ¸Ö×éÎªÐ¡ÓÚ2ºÍ´óÓÚ2µÄ¹ØÏµ£© 
+     ***ÉÏÃæÆäÖÐÒ»¸öÌõ¼þ³¬³ö½«»ì½½´úÂëÖÃÎª¡°C¡±£»
+         ***ÉÏÃæÆäÖÐÈÎºÎÒ»¸öÌõ¼þÒ²²»³¬³ö½«»ì½½´úÂëÖÃÎª¡°B¡±£»
+3¡¢²»ÊÇÖÐ¼ä°üµÚÒ»Â¯¡£
+     *** Á¶¸ÖL3Á¬Öý×÷Òµ¼Æ»®ÖÐÏÂÒ»Â¯»ì½½±êÖ¾Îª0(Ô­»­ÃæÖÐÎª¿Õ°×)¡¢1¡¢2¡¢4Ê±£¬»ì½½´úÂë²»±ä¡£
+4¡¢ÏÂÒ»Â¯»ì½½±êÖ¾Îª3¡£
+     4.1 ±È½ÏÇ°ºóÂ¯´Î»¯Ñ§³É·Ö¶Ôº¬Í­Óë·Çº¬Í­£¨Í­CuÏà²î0.2%£©¡¢·ÇIF¸ÖÓëIF¸ÖÁ¬½½£¨2¸ö³ö¸Ö¼ÇºÅÔÚÁ¬Öý±ê×¼ÖÐ¸Ö×éÎªÐ¡ÓÚ2ºÍ´óÓÚ2µÄ¹ØÏµ£© ÒÔ¼°Ì¼CÏà²î0.08%¡¢ÃÌMnÏà²î0.6%£¬½¨Á¢¾²Ì¬±í2¡£    
+    ***Âú×ãÉÏÃæÆäÖÐÒ»¸öÌõ¼þ½«»ì½½´úÂëÖÃÎª¡°7¡±£»
+     4.2±È½ÏÇ°ºóÂ¯´Î»¯Ñ§³É·Ö¶ÔÌ¼CÏà²î0.04%¡¢ÃÌMnÏà²î0.3%£»îÑµ±Á¿PTiÏà²î0.04%£¨PtiÎªÔªËØTi+V+Ni£©¡¢Ì¼µ±Á¿Ïà²î0.08£¥£¬½¨Á¢¾²Ì¬±í3¡£  
+        ***Èç¹ûÉÏÃæÆäÖÐÒ»¸öÌõ¼þ³¬³ö½«»ì½½´úÂëÖÃÎª¡°6¡±£»
+            ***Èç¹ûÉÏÃæÆäÖÐÈçºÎÒ»¸öÌõ¼þÎ´³¬³ö²¢ÇÒC¡¢Mn¡¢PTiÎ´³¬³öÉÏÒ»Â¯±ê×¼·¶Î§½«»ì½½´úÂëÖÃÎª¡°8¡±£»
+                 ***Èç¹ûÉÏÃæÆäÖÐÈçºÎÒ»¸öÌõ¼þÎ´³¬³ö²¢ÇÒC¡¢Mn¡¢PTiÖ®Ò»³¬³öÉÏÒ»Â¯±ê×¼·¶Î§½«»ì½½´úÂëÖÃÎª¡°5¡±£»
 
-	 heat_confm_flag Â¯ï¿½ï¿½È·ï¿½ï¿½ï¿½ï¿½Ç£ï¿½0-ï¿½Æ»ï¿½ï¿½ï¿½É·Ö±ï¿½ï¿½ï¿½ï¿½ï¿½Þ¸Ä¼Æ»ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½
-	                               1-Â¯ï¿½ï¿½È·ï¿½ï¿½ï¿½ï¿½ï¿½Þ¸ï¿½Êµï¿½Ê»ì½½ï¿½ï¿½ï¿½ï¿½
+	 heat_confm_flag Â¯´ÎÈ·¶¨±ê¼Ç£º0-¼Æ»®»ò³É·Ö±ä¸ü£¬ÐÞ¸Ä¼Æ»®»ì½½·ÖÀà
+	                               1-Â¯´ÎÈ·¶¨£¬ÐÞ¸ÄÊµ¼Ê»ì½½·ÖÀà
 
-*  ï¿½ï¿½ï¿½ï¿½Ëµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­ï¿½Ì¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È½Ï£ï¿½:
-*     1. ï¿½Ð¼ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½mix1 Ôªï¿½Ø¼ï¿½ï¿½ï¿½ï¿½ï¿½ D ï¿½ï¿½ 1-5 ï¿½ï¿½ï¿½ï¿½1-2 ï¿½ï¿½ï¿½ï¿½ Bï¿½ï¿½3-5 ï¿½ï¿½ï¿½ï¿½ Cï¿½ï¿½
-*     2. ï¿½ï¿½ï¿½Ð¼ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½mix3 Ôªï¿½Ø¼ï¿½ï¿½ï¿½ï¿½ï¿½ Dï¿½ï¿½1-2 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­ C/Mn/PTi ï¿½ï¿½Î§Ð£ï¿½ï¿½(5/8)ï¿½ï¿½
-*        3 ï¿½ï¿½ï¿½ï¿½ 6ï¿½ï¿½4-5 ï¿½ï¿½ï¿½ï¿½ 7ï¿½ï¿½
-*     3. ï¿½ß¶ï¿½ S ï¿½ï¿½ï¿½ï¿½È¡ï¿½ï¿½Ç°Â¯ï¿½ï¿½ï¿½ï¿½ TQMTS02 ï¿½Ä¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È±Ê§Ê±ï¿½ï¿½ï¿½ï¿½ TPSSMDA.ELM_DIFFï¿½ï¿½
-*     4. È¨ï¿½ï¿½ w ï¿½Íµï¿½Ôªï¿½ï¿½Ó²ï¿½ï¿½Öµï¿½ï¿½ PSSM_ELM_WEIGHT ï¿½ï¿½ï¿½ï¿½
-*     5. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¸ï¿½ï¿½ "ï¿½È¼ï¿½:D:ï¿½ï¿½ï¿½ï¿½Ôªï¿½ï¿½" Ð´ï¿½ï¿½ STANDBY3ï¿½ï¿½
-*     6. ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½Ö´ï¿½ï¿½ pssm_elm_weight_ddl.sql ï¿½ï¿½ï¿½ï¿½ PSSM_ELM_WEIGHTï¿½ï¿½
+*  ¸ÄÔìËµÃ÷£¨ÎÞÁ¿¸ÙÆÀ¹À£¬Ìæ´úÔ­¹Ì¶¨ÔÊÐí²î±È½Ï£©:
+*     1. ÖÐ¼ä°üµÚÒ»Â¯£ºmix1 ÔªËØ¼¯¼ÆËã D ºÍ 1-5 ¼¶£»1-2 ¼¶ÖÃ B£¬3-5 ¼¶ÖÃ C£»
+*     2. ·ÇÖÐ¼ä°üµÚÒ»Â¯£ºmix3 ÔªËØ¼¯¼ÆËã D£»1-2 ¼¶¼ÌÐøÔ­ C/Mn/PTi ·¶Î§Ð£Ñé(5/8)£¬
+*        3 ¼¶ÖÃ 6£¬4-5 ¼¶ÖÃ 7£»
+*     3. ³ß¶È S ÓÅÏÈÈ¡µ±Ç°Â¯¸ÖÖÖ TQMTS02 µÄ¹«²î°ë¿í£¬È±Ê§Ê±»ØÍË TPSSMDA.ELM_DIFF£»
+*     4. È¨ÖØ w ºÍµ¥ÔªËØÓ²ãÐÖµ¼û PSSM_ELM_WEIGHT ±í£»
+*     5. ¼ÆËãÃ÷Ï¸°´ "µÈ¼¶:D:Ö÷µ¼ÔªËØ" Ð´Èë STANDBY3£»
+*     6. ÉÏÏßÇ°ÏÈÖ´ÐÐ pssm_elm_weight_ddl.sql ´´½¨ PSSM_ELM_WEIGHT¡£
 *
-*  ï¿½Þ¸ï¿½ï¿½ï¿½Ê·			: 		
-*  		2014-04-28  	weichenxiang			(ADD)ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+*  ÐÞ¸ÄÀúÊ·			: 		
+*  		2014-04-28  	weichenxiang			(ADD)³ÌÐò½¨Á¢
 *			... ...
 * **************************************************************************** */		
-/***** C/C++ ï¿½Ä±ï¿½×¼Í·ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ *****/
+/***** C/C++ µÄ±ê×¼Í·ÎÄ¼þ²¿·Ö *****/
 #include <stdio.h>
 #include <ctype.h>
 #include <string.h>
 #include <stdarg.h>
 #include <math.h>  
-/* EIÍ·ï¿½Ä¼ï¿½ */
+/* EIÍ·ÎÄ¼þ */
 #include <EI_TUXClass.h>
 
 /* ------------------------------------------------------------------ */
-/* ï¿½ï¿½ï¿½ï¿½ï¿½Ù»ì½½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½                                                  */
-/*   delta = |ï¿½ï¿½Ç°Öµ-ï¿½ï¿½Â¯Öµ| / S                                       */
+/* ÎÞÁ¿¸Ù»ì½½ÆÀ¹ÀÄ£ÐÍ                                                  */
+/*   delta = |µ±Ç°Öµ-ÉÏÂ¯Öµ| / S                                       */
 /*   I     = w * delta                                                 */
-/*   D     = alpha * max(delta) + (1-alpha) * ï¿½ï¿½È¨Æ½ï¿½ï¿½(delta)           */
+/*   D     = alpha * max(delta) + (1-alpha) * ¼ÓÈ¨Æ½¾ù(delta)           */
 /* ------------------------------------------------------------------ */
 #define MIX_MAX_ELM        64
 #define MIX_ALPHA          0.60
@@ -124,21 +124,21 @@ const char *f_mix_route_c(const char *elm_code);
 const char *f_mix_route_6(const char *elm_code);
 const char *f_mix_route_7(const char *elm_code);
 
-//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+//º¯ÊýÉêÃ÷
 int f_sqlString_creator(char use_diff[4], char refine_route_codechar1[21], char pono1[9], char pono4[9], char st_no10[21], char st_no40[21], char*);
 //int f_pssm10_mix_st(EIClass * bcls_rec, EIClass * bcls_ret);
 
 int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret) 
 {
-	EDLog(1, 1, " **************f_pssm_mix_type Beginï¿½ï¿½2025-03-24ï¿½ï¿½ *****************");
+	EDLog(1, 1, " **************f_pssm_mix_type Begin£¨2025-03-24£© *****************");
 
-	/* ï¿½ï¿½ï¿½ï¿½ï¿½Ã±ï¿½ï¿½ï¿½ */
+	/* ³ÌÐòÓÃ±äÁ¿ */
 	int heat_confm_flag = 0;
 	int doFlag = 0;
 	int fetchRowCount;
 
 	MIX_EVAL_RESULT mix_result;
-	//ï¿½ï¿½ï¿½ï¿½'5'or'8'ï¿½Ã±ï¿½ï¿½ï¿½
+	//¼ÆËã'5'or'8'ÓÃ±äÁ¿
 	double tpssm10_elm_C = 0;
 	double tpssm10_elm_Mn = 0;
 	double tpssm10_elm_PTi = 0;
@@ -151,17 +151,17 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 	double tpssm40_elm_PTi_max = 0;
 
 	EXEC SQL INCLUDE SQLCA;
-	/* Ê¹ï¿½ÃµÄ±ï¿½ï¿½á¹¹ï¿½ï¿½ï¿½ï¿½ */
+	/* Ê¹ÓÃµÄ±í½á¹¹±äÁ¿ */
 	EXEC SQL INCLUDE 'tpssm10.h' ;
 	EXEC SQL INCLUDE 'tpssm40.h' ;	
 	EXEC SQL INCLUDE 'tpssmda.h' ;	
 
-	/* ï¿½ï¿½SQLï¿½ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½ÃµÄ±ï¿½ï¿½ï¿½ */
+	/* ÔÚSQLÓï¾äÖÐÊ¹ÓÃµÄ±äÁ¿ */
 	EXEC SQL BEGIN DECLARE SECTION; 
-		char v_create_time[15];            /* ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ */
-		char v_main_backlog_code[2];	    /* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
+		char v_create_time[15];            /* ¼ÇÂ¼´´½¨Ê±¿Ì */
+		char v_main_backlog_code[2];	    /* Ö÷¹¤Ðò´úÂë */
 		/*char v_pono[7] = " ";
-		char v_pono_pre[7] = " ";  20170407 laiwenbin  ï¿½ï¿½ï¿½Ïºï¿½ï¿½ï¿½Î» */
+		char v_pono_pre[7] = " ";  20170407 laiwenbin  ²ÄÁÏºÅÀ©Î» */
 		char v_pono[9] = " ";
 		char v_pono_pre[9] = " ";
 		char slab_place_std_pre[2] = " ";
@@ -186,38 +186,38 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		char v_tm_idx_4[5] = " ";
 	EXEC SQL END DECLARE SECTION;
   
-	/* ï¿½ï¿½ï¿½Ã³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
+	/* ÉèÖÃ³ö´í´¦Àí */
 	EXEC SQL WHENEVER SQLERROR GOTO l_sqlerror;
 
 	gettime(v_create_time);
 	bcls_rec->GetSYS(&s);
 
-	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
-	bcls_rec->GetColVal(1, 1, "pono"     ,       v_pono         );  //ï¿½ï¿½Ç°Â¯pono
-	bcls_rec->GetColVal(1, 1, "pono_pre" ,       v_pono_pre     );  //ï¿½ï¿½Ò»Â¯pono
-	bcls_rec->GetColVal(1, 1, "heat_confm_flag", &heat_confm_flag);  //Â¯ï¿½ï¿½È·ï¿½ï¿½ï¿½ï¿½ï¿½
+	//»ñµÃÊäÈë²ÎÊý
+	bcls_rec->GetColVal(1, 1, "pono"     ,       v_pono         );  //µ±Ç°Â¯pono
+	bcls_rec->GetColVal(1, 1, "pono_pre" ,       v_pono_pre     );  //ÉÏÒ»Â¯pono
+	bcls_rec->GetColVal(1, 1, "heat_confm_flag", &heat_confm_flag);  //Â¯´ÎÈ·¶¨±ê¼Ç
 	strcpy(v_main_backlog_code, "B");
     
 	EDLog(1, 1, "pono=[%s]"    ,v_pono);  
 	EDLog(1, 1, "pono_pre=[%s]",v_pono_pre);  
 	
-	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¼--------------------------------------------------------------------
-	//ï¿½ï¿½é´«ï¿½ï¿½ï¿½ï¿½ï¿½
+	//³ÌÐò´¦Àí¿ªÊ¼--------------------------------------------------------------------
+	//¼ì²é´«Èë²ÎÊý
 	if(strcmp(v_pono," ")==0)
 	{
-		sprintf(s.msg, "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½pono[%s]Îªï¿½Õ¡ï¿½", v_pono);
-		EDLog(1,1, "Ð£ï¿½é£º[%s]", s.msg);
+		sprintf(s.msg, "´«Èë²ÎÊýpono[%s]Îª¿Õ¡£", v_pono);
+		EDLog(1,1, "Ð£Ñé£º[%s]", s.msg);
 		goto l_logicerror;
 	}	
 	
-	//ï¿½ï¿½Ê¼ï¿½ï¿½1
+	//³õÊ¼»¯1
 	steel_class_IF = 0;
 	memset(&mix_result, 0, sizeof(mix_result));
 	strcpy(sql_string, " ");
 	strcpy(steel_class_code1, " ");
 	strcpy(steel_class_code2, " ");
 
-	//ï¿½ï¿½Ê¼ï¿½ï¿½2
+	//³õÊ¼»¯2
 	strcpy(tpssm10.pono,"");
 	tpssm10.cc_seq = 0;
 	tpssm40.cc_seq = 0;
@@ -232,7 +232,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 	       ;
 	if (sqlca.sqlcode == M_NO_DATA_FOUND) 
 	{
-		//Â¯ï¿½ï¿½ï¿½ï¿½È·ï¿½ï¿½
+		//Â¯´ÎÒÑÈ·¶¨
 		heat_confm_flag = 1;
 
 		EXEC SQL
@@ -244,16 +244,16 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 			   ;
 		if (sqlca.sqlcode == M_NO_DATA_FOUND) 
 		{
-			EDLog	(1,1,"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½pono sqlca.sqlcode == M_NO_DATA_FOUND");
+			EDLog	(1,1,"ÖÆÔìÃüÁîpono sqlca.sqlcode == M_NO_DATA_FOUND");
 			goto l_logicerror;
 		}
 	}
 
-	//--------------ï¿½ï¿½Ñ¯ï¿½ï¿½Â¯ï¿½ï¿½Ï¢--------------------
-	/* Â¯ï¿½ï¿½È·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½,Ö»ï¿½è´«ï¿½ë±¾Â¯ï¿½ï¿½pono */
+	//--------------²éÑ¯ÉÏÂ¯ÐÅÏ¢--------------------
+	/* Â¯´ÎÈ·¶¨µ÷ÓÃ,Ö»Ðè´«Èë±¾Â¯´Îpono */
 	if(1 == heat_confm_flag)
 	{
-		//ï¿½ï¿½ï¿½Ò±ï¿½Â¯ï¿½ï¿½ponoï¿½ï¿½ï¿½Î·Ö¸ï¿½ï¿½
+		//²éÕÒ±¾Â¯´Îpono½½´Î·Ö¸îºÅ
 		EXEC SQL
 			SELECT  CAST_NO, CAST_DIV_NO,REC_REVISE_TIME
 			  INTO  :v_cast_no,:v_cast_div_no,:tpssm40.rec_revise_time
@@ -263,7 +263,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 	}
 	else
 	{
-		//ï¿½ï¿½ï¿½Ò±ï¿½Â¯ï¿½ï¿½ponoï¿½ï¿½ï¿½Î·Ö¸ï¿½ï¿½
+		//²éÕÒ±¾Â¯´Îpono½½´Î·Ö¸îºÅ
 		EXEC SQL
 			SELECT  CAST_NO, CAST_DIV_NO,REC_REVISE_TIME
 			  INTO  :v_cast_no,:v_cast_div_no,:tpssm40.rec_revise_time
@@ -272,7 +272,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 			     ;
 	}
 
-	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½pono
+	//²éÕÒÉÏÒ»Â¯´Îpono
 	EXEC SQL
 		SELECT  PONO
 		  INTO  :v_pono_pre
@@ -285,14 +285,14 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		     ;
 	if (sqlca.sqlcode == M_NO_DATA_FOUND)
 	{
-		EDLog(1, 1, "v_pono[%s]Îªï¿½ï¿½ï¿½Îµï¿½Ò»Â¯", v_pono);
+		EDLog(1, 1, "v_pono[%s]Îª½½´ÎµÚÒ»Â¯", v_pono);
 		strcpy(tpssm10.intermix_type, "A");
 		strcpy(tpssm10.intermix_flag_pono, "3");
 		strcpy(tpssm10.intermix_type_route, "A10");
 		goto l_sqlupd;
 	}
 
-	/* ï¿½ï¿½ï¿½Å¼ï¿½ï¿½ï¿½ */
+	/* »úºÅ¼ÆËã */
 	EXEC SQL
 	  SELECT COUNT(DISTINCT CC_MACH_NO)
 	    INTO :v_count
@@ -301,22 +301,22 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 	       ;
 	if(1 < v_count)
 	{
-		sprintf(s.msg, "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½pono_pre[%s],pono[%s]ï¿½ï¿½ï¿½ï¿½ï¿½ÇºÅ²ï¿½Í¬ï¿½ï¿½", v_pono_pre,v_pono);
-		EDLog(1,1, "Ð£ï¿½é£º[%s]", s.msg);
+		sprintf(s.msg, "´«Èë²ÎÊýpono_pre[%s],pono[%s]Á¬Öý¼ÇºÅ²»Í¬¡£", v_pono_pre,v_pono);
+		EDLog(1,1, "Ð£Ñé£º[%s]", s.msg);
 		goto l_logicerror;
 	}
-	//--------------ï¿½ï¿½Ñ¯ï¿½ï¿½Â¯ï¿½ï¿½Ï¢end--------------------
+	//--------------²éÑ¯ÉÏÂ¯ÐÅÏ¢end--------------------
 
-	//--------------ï¿½ï¿½ï¿½ï¿½ï¿½Ã´ï¿½ï¿½ï¿½----------------------
+	//--------------²âÊÔÓÃ´úÂë----------------------
 	strcpy(tpssm10.intermix_flag_pono,tpssm10.standby1);
 	strcpy(his_intermix_type,tpssm10.standby2);
 	//--------------   end    ----------------------
 
-	//ï¿½ï¿½Ê¼ï¿½ï¿½sql
+	//³õÊ¼»¯sql
 	strcpy(sql_string, " ");
 	strcpy(tpssm10.intermix_type, " ");
 
-	//ï¿½Ô½ï¿½ï¿½Îµï¿½Ò»Â¯ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½
+	//¶Ô½½´ÎµÚÒ»Â¯½øÐÐÅÐ¶Ï
 	if(1 == tpssm10.restrand_flg)
 	{
 		strcpy(tpssm10.intermix_type, "A");
@@ -326,12 +326,12 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 	}
 	else if(strcmp(v_pono_pre," ")==0 && 1 != heat_confm_flag)
 	{
-		sprintf(s.msg, "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½pono_pre[%s]Îªï¿½Õ¡ï¿½", v_pono_pre);
-		EDLog(1,1, "Ð£ï¿½é£º[%s]", s.msg);
+		sprintf(s.msg, "´«Èë²ÎÊýpono_pre[%s]Îª¿Õ¡£", v_pono_pre);
+		EDLog(1,1, "Ð£Ñé£º[%s]", s.msg);
 		goto l_logicerror;
 	}
 
-	//ï¿½ï¿½È¡Ç°Ò»Â¯ï¿½ï¿½Ï¢
+	//»ñÈ¡Ç°Ò»Â¯ÐÅÏ¢
 	EXEC SQL
 	  SELECT PONO, ST_NO, RESTRAND_FLG, TD_CHG_FLG
 		INTO :tpssm40.pono,:tpssm40.st_no,:tpssm40.restrand_flg, :tpssm40.td_chg_flg
@@ -350,12 +350,12 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 			   ;
 		if (sqlca.sqlcode == M_NO_DATA_FOUND) 
 		{
-			EDLog	(1,1,"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½pono_pre sqlca.sqlcode == M_NO_DATA_FOUND");
+			EDLog	(1,1,"ÖÆÔìÃüÁîpono_pre sqlca.sqlcode == M_NO_DATA_FOUND");
 			goto l_logicerror;
 		}
 	}
 
-	//ï¿½ï¿½ï¿½Ö¼Çºï¿½
+	//³ö¸Ö¼ÇºÅ
 	if(0 == strcmp(tpssm10.st_no,tpssm40.st_no))
 	{
 		strcpy(tpssm10.intermix_type, "0");
@@ -364,7 +364,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		goto l_sqlupd;
 	}
 
-	//IFï¿½ï¿½ï¿½Ð¶ï¿½,steel_class_IFÎª0ï¿½ï¿½ï¿½ï¿½IFï¿½ï¿½(wcx20130619 ï¿½Þ¸ï¿½ÎªÄ¿ï¿½ï¿½Ì¼ï¿½ï¿½ï¿½ï¿½50ppmï¿½ï¿½Ð¡ï¿½ï¿½50ppmï¿½ï¿½Ïµ ×¢:50ppm = 0.0050%)
+	//IF¸ÖÅÐ¶Ï,steel_class_IFÎª0ÔòÊÇIF¸Ö(wcx20130619 ÐÞ¸ÄÎªÄ¿±êÌ¼´óÓÚ50ppmºÍÐ¡ÓÚ50ppm¹ØÏµ ×¢:50ppm = 0.0050%)
 	EXEC SQL
 		SELECT  :steel_class_IF + COUNT(ELM_CODE)
 		  INTO  :steel_class_IF
@@ -382,15 +382,15 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		   AND  ELM_CODE = '012'
 		   AND  ELM_STD_AIM > 0.005
 		     ;
-	//ï¿½ï¿½ï¿½ÎªIFï¿½ï¿½,ï¿½ï¿½steel_class_IF Ò»ï¿½Î¼ï¿½1,Ò»ï¿½Î¼ï¿½0 ï¿½ï¿½ï¿½ï¿½1,ï¿½ï¿½ï¿½ï¿½ÒªÃ´ï¿½ï¿½ï¿½Î¶ï¿½ï¿½ï¿½0ï¿½ï¿½ï¿½ß¼ï¿½1 ï¿½ï¿½ï¿½ï¿½0ï¿½ï¿½2;ï¿½ï¿½ï¿½ï¿½Ô¼ï¿½Ò»0ï¿½ï¿½ÎªIFï¿½ï¿½.
+	//Èç¹ûÎªIF¸Ö,Ôòsteel_class_IF Ò»´Î¼Ó1,Ò»´Î¼Ó0 µÈÓÚ1,·ñÔòÒªÃ´Á½´Î¶¼¼Ó0»òÕß¼Ó1 µÈÓÚ0»ò2;Òò´Ë×Ô¼õÒ»0ÔòÎªIF¸Ö.
 	steel_class_IF--;
 
-	EDLog(1,1,"------ï¿½ï¿½È¡ï¿½Æ»ï¿½ï¿½ï¿½Ï¢ï¿½ï¿½ï¿½ï¿½--------ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¼-----------");
+	EDLog(1,1,"------»ñÈ¡¼Æ»®ÐÅÏ¢½áÊø--------´¦Àí¿ªÊ¼-----------");
 
-	//1-ï¿½Ð¼ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½
+	//1-ÖÐ¼ä°üµÚÒ»Â¯½øÐÐÅÐ¶Ï
 	if(1 == tpssm10.td_chg_flg)
 	{
-		//ï¿½ï¿½ï¿½ï¿½Î»ï¿½Ã³äµ±ï¿½ï¿½×¼
+		//°åÅ÷Î»ÖÃ³äµ±»ù×¼
 		EXEC SQL
 			SELECT  SLAB_PLACE_STD
 			  INTO  :slab_place_std_pre
@@ -413,7 +413,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 			goto l_sqlupd;
 		}
 
-		//ï¿½ï¿½Ì¬ï¿½ï¿½1-ï¿½É·ï¿½ï¿½Ð¶ï¿½
+		//¾²Ì¬±í1-³É·ÖÅÐ¶Ï
 		if(0 == steel_class_IF)
 		{
 			strcpy(tpssm10.intermix_type, "C");
@@ -423,7 +423,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		}
 		else
 		{
-			/* ï¿½ï¿½ï¿½ï¿½ï¿½Ù»ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½mix1 Ôªï¿½Ø¼ï¿½ */
+			/* ÎÞÁ¿¸Ù»ì½½ÆÀ¹À£ºmix1 ÔªËØ¼¯ */
 			if(0 != f_eval_mix_dimensionless("mix1", tpssm10.refine_route_code,
 			                                 tpssm10.pono, tpssm40.pono,
 			                                 tpssm10.st_no, tpssm40.st_no,
@@ -448,10 +448,10 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 			}
 			goto l_sqlupd;
 		}//0 != steel_class_IF	
-	}//end ï¿½Ð¼ï¿½ï¿½ï¿½ï¿½Ò»Â¯ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½
+	}//end ÖÐ¼ä°üµÚÒ»Â¯½øÐÐÅÐ¶Ï
 	
-	//2-ï¿½ï¿½ï¿½Ð¼ï¿½ï¿½ï¿½ï¿½Ò»Â¯
-	//ï¿½ï¿½ï¿½ï¿½:ï¿½ï¿½ï¿½Æ°ï¿½ ï¿½ï¿½Â¯ï¿½ï¿½ï¿½ï¿½Â¯ï¿½ï¿½ï¿½Ö¼ÇºÅµï¿½ï¿½ï¿½Î»ï¿½ï¿½Îª"F"
+	//2-·ÇÖÐ¼ä°üµÚÒ»Â¯
+	//ÌØÀý:»¨ÎÆ°å ±¾Â¯ÓëÉÏÂ¯³ö¸Ö¼ÇºÅµÚÆßÎ»¶¼Îª"F"
 	/*if(('F' == tpssm10.st_no[6]) && ('F' == tpssm40.st_no[6]))
 	{
 		strcpy(tpssm10.intermix_type, "8");
@@ -468,7 +468,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		goto l_sqlupd;
 	}
 	
-	/* ï¿½ï¿½ï¿½ï¿½ï¿½Ù»ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½mix3 Ôªï¿½Ø¼ï¿½ï¿½ï¿½ï¿½ï¿½ C/Mn/Cu/P/CE/PTiï¿½ï¿½ */
+	/* ÎÞÁ¿¸Ù»ì½½ÆÀ¹À£ºmix3 ÔªËØ¼¯£¨º¬ C/Mn/Cu/P/CE/PTi£© */
 	{
 		if(0 != f_eval_mix_dimensionless("mix3", tpssm10.refine_route_code,
 		                                 tpssm10.pono, tpssm40.pono,
@@ -483,7 +483,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 
 		if(mix_result.level >= 4)
 		{
-			/* ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½Ö¹ï¿½ï¿½ï¿½ï¿½Ô­ mix2 ï¿½ï¿½ 7 ï¿½à´¦ï¿½ï¿½ */
+			/* ÑÏÖØ/½ûÖ¹£º°´Ô­ mix2 µÄ 7 Àà´¦Àí */
 			strcpy(tpssm10.intermix_type, "7");
 			strcpy(tpssm10.intermix_flag_pono, "3");
 			strcpy(tpssm10.intermix_type_route, f_mix_route_7(mix_result.dominant));
@@ -491,14 +491,14 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		}
 		else if(3 == mix_result.level)
 		{
-			/* ï¿½ï¿½ï¿½ï¿½ï¿½Ø£ï¿½ï¿½ï¿½Ô­ mix3 ï¿½ï¿½ 6 ï¿½à´¦ï¿½ï¿½ */
+			/* ½ÏÑÏÖØ£º°´Ô­ mix3 µÄ 6 Àà´¦Àí */
 			strcpy(tpssm10.intermix_type, "6");
 			strcpy(tpssm10.intermix_flag_pono, "3");
 			strcpy(tpssm10.intermix_type_route, f_mix_route_6(mix_result.dominant));
 			goto l_sqlupd;
 		}
 
-		/* 1-2 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­ C/Mn/PTi ï¿½ï¿½Î§Ð£ï¿½é£¬ï¿½ï¿½ï¿½ï¿½ 5 ï¿½ï¿½ 8 */
+		/* 1-2 ¼¶£º¼ÌÐø×öÔ­ C/Mn/PTi ·¶Î§Ð£Ñé£¬¾ö¶¨ 5 »ò 8 */
 		if(mix_result.has_C)
 		{
 			tpssm10_elm_C = mix_result.cur_C;
@@ -513,7 +513,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		tpssm40_elm_PTi = mix_result.pre_PTi;
 	}
 
-	//ï¿½ï¿½Ç°Â¯ï¿½É·ï¿½ï¿½ï¿½ï¿½ï¿½Â¯ï¿½É·Ö·ï¿½Î§ï¿½ï¿½ï¿½Ð¶ï¿½('5'ï¿½ï¿½'8')					
+	//µ±Ç°Â¯³É·ÖÔÚÉÏÂ¯³É·Ö·¶Î§ÄÚÅÐ¶Ï('5'»ò'8')					
 	EXEC SQL DECLARE tqmts02_5or8 CURSOR FOR
 		SELECT  ELM_CODE, ELM_STD_MIN, ELM_STD_MAX
 		  FROM  TQMTS02
@@ -544,15 +544,15 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 				strcpy(tpssm10.intermix_type_route, "D52");
 			}
 		}
-		else if((0 == strcmp(tpssmda.elm_code, "048")) || (0 == strcmp(tpssmda.elm_code, "051")) || (0 == strcmp(tpssmda.elm_code, "058")) || (0 == strcmp(tpssmda.elm_code, "052"))  || (0 == strcmp(tpssmda.elm_code, "093")) || (0 == strcmp(tpssmda.elm_code, "096")))//ï¿½ï¿½ï¿½ï¿½Cr 52+Nb 93+Mo 96
+		else if((0 == strcmp(tpssmda.elm_code, "048")) || (0 == strcmp(tpssmda.elm_code, "051")) || (0 == strcmp(tpssmda.elm_code, "058")) || (0 == strcmp(tpssmda.elm_code, "052"))  || (0 == strcmp(tpssmda.elm_code, "093")) || (0 == strcmp(tpssmda.elm_code, "096")))//Ôö¼ÓCr 52+Nb 93+Mo 96
 		{
-			//PTiï¿½ï¿½Î§ï¿½ï¿½ï¿½ï¿½
+			//PTi·¶Î§¼ÆËã
 			tpssm40_elm_PTi_min += tpssmda.elm_std_min;
 			tpssm40_elm_PTi_max += tpssmda.elm_std_max;
 		}
 	}
 	EXEC SQL CLOSE tqmts02_5or8;
-	//PTiï¿½Ú·ï¿½Î§ï¿½ï¿½ï¿½Ð¶ï¿½
+	//PTiÔÚ·¶Î§ÄÚÅÐ¶Ï
 	if(0 != strcmp(tpssm10.intermix_type, "5"))
 	{
 		if((tpssm10_elm_PTi < tpssm40_elm_PTi_min) || (tpssm10_elm_PTi > tpssm40_elm_PTi_max))
@@ -570,7 +570,7 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 		}	
 	}						
 
-	//ï¿½ï¿½Â¯ï¿½É·ï¿½ï¿½Úµï¿½Ç°Â¯ï¿½É·Ö·ï¿½Î§ï¿½ï¿½ï¿½Ð¶ï¿½('5'ï¿½ï¿½'8')					
+	//ÉÏÂ¯³É·ÖÔÚµ±Ç°Â¯³É·Ö·¶Î§ÄÚÅÐ¶Ï('5'»ò'8')					
 	EXEC SQL DECLARE tqmts02_8or5 CURSOR FOR
 		SELECT  ELM_CODE, ELM_STD_MIN, ELM_STD_MAX
 		  FROM  TQMTS02
@@ -601,15 +601,15 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 				strcpy(tpssm10.intermix_type_route, "D55");
 			}
 		}
-		else if((0 == strcmp(tpssmda.elm_code, "048")) || (0 == strcmp(tpssmda.elm_code, "051")) || (0 == strcmp(tpssmda.elm_code, "058")) || (0 == strcmp(tpssmda.elm_code, "052"))  || (0 == strcmp(tpssmda.elm_code, "093")) || (0 == strcmp(tpssmda.elm_code, "096")))//ï¿½ï¿½ï¿½ï¿½Cr 52+Nb 93+Mo 96
+		else if((0 == strcmp(tpssmda.elm_code, "048")) || (0 == strcmp(tpssmda.elm_code, "051")) || (0 == strcmp(tpssmda.elm_code, "058")) || (0 == strcmp(tpssmda.elm_code, "052"))  || (0 == strcmp(tpssmda.elm_code, "093")) || (0 == strcmp(tpssmda.elm_code, "096")))//Ôö¼ÓCr 52+Nb 93+Mo 96
 		{
-			//PTiï¿½ï¿½Î§ï¿½ï¿½ï¿½ï¿½
+			//PTi·¶Î§¼ÆËã
 			tpssm10_elm_PTi_min += tpssmda.elm_std_min;
 			tpssm10_elm_PTi_max += tpssmda.elm_std_max;
 		}
 	}
 	EXEC SQL CLOSE tqmts02_8or5;
-	//PTiï¿½Ú·ï¿½Î§ï¿½ï¿½ï¿½Ð¶ï¿½
+	//PTiÔÚ·¶Î§ÄÚÅÐ¶Ï
 	if(0 != strcmp(tpssm10.intermix_type, "5"))
 	{
 		if((tpssm40_elm_PTi < tpssm10_elm_PTi_min) || (tpssm40_elm_PTi > tpssm10_elm_PTi_max))
@@ -627,14 +627,14 @@ int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret)
 	}
 
 l_sqlupd:
-	//ï¿½ï¿½ï¿½Â±ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
-	EDLog	(1,1,"PONO[%s]ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ intermix_type =%s, heat_confm_flag[%d]", tpssm10.pono,tpssm10.intermix_type,heat_confm_flag);
+	//¸üÐÂ±í»ì½½·ÖÀà´úÂë
+	EDLog	(1,1,"PONO[%s]»ì½½·ÖÀà intermix_type =%s, heat_confm_flag[%d]", tpssm10.pono,tpssm10.intermix_type,heat_confm_flag);
 
 	if(0 == strcmp(tpssm10.intermix_type,"8"))
 	{
-		//----------------ï¿½ì½½ï¿½ï¿½ï¿½ï¿½Ð£ï¿½ï¿½----------------
-		//20240927ï¿½ï¿½Êµï¿½ï¿½1ï¿½ï¿½ï¿½ï¿½ï¿½Ö¼ÇºÅ¿ï¿½ï¿½Ô¶Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
-		//ï¿½É»ì½½1ï¿½Ð¶ï¿½
+		//----------------»ì½½»ù±íÐ£Ñé----------------
+		//20240927£ºÊµÏÖ1¸ö³ö¸Ö¼ÇºÅ¿ÉÒÔ¶Ô¶à¸öË÷ÒýµÄÎ¬»¤¹æÔò
+		//¿É»ì½½1ÅÐ¶¨
 		EXEC SQL
 			SELECT TM_IDX
 				INTO :v_tm_idx_1
@@ -645,7 +645,7 @@ l_sqlupd:
 				;
 		if (sqlca.sqlcode == M_NO_DATA_FOUND)						
 		{
-			//ï¿½ï¿½ï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¹ï¿½È·ï¿½ï¿½
+			//ÔÊÐí»ì½½µ«ÐèÈË¹¤È·ÈÏ
 			EXEC SQL
 				SELECT TM_IDX
 					INTO  :v_tm_idx_4
@@ -656,7 +656,7 @@ l_sqlupd:
 					;
 			if (sqlca.sqlcode == M_NO_DATA_FOUND)						
 			{
-				EDLog(1,1,"Ã»ï¿½ï¿½ï¿½Ú»ì½½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òµï¿½ï¿½ï¿½Ó¦ï¿½ï¿½ï¿½ï¿½");
+				EDLog(1,1,"Ã»ÓÐÔÚ»ì½½»ù±íÖÐÕÒµ½¶ÔÓ¦¹æÔò¡£");
 			}			
 			else
 			{
@@ -671,13 +671,13 @@ l_sqlupd:
 			strcpy(tpssm10.intermix_flag_pono, "1");
 			strcpy(tpssm10.intermix_type_route, "100");
 		}
-		//20240927ï¿½ï¿½Êµï¿½ï¿½1ï¿½ï¿½ï¿½ï¿½ï¿½Ö¼ÇºÅ¿ï¿½ï¿½Ô¶Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
-		//----------------ï¿½ì½½ï¿½ï¿½ï¿½ï¿½Ð£ï¿½ï¿½----------------end
+		//20240927£ºÊµÏÖ1¸ö³ö¸Ö¼ÇºÅ¿ÉÒÔ¶Ô¶à¸öË÷ÒýµÄÎ¬»¤¹æÔò
+		//----------------»ì½½»ù±íÐ£Ñé----------------end
 	}
 
 	if(0 == heat_confm_flag)
 	{
-		//if(0 == strcmp(tpssm10.intermix_flag_pono, "4"))//20250324ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¶ï¿½ï¿½Îªï¿½ï¿½Ö¹ï¿½ì½½ï¿½Ä´ï¿½ï¿½ï¿½
+		//if(0 == strcmp(tpssm10.intermix_flag_pono, "4"))//20250324ÐÂÔö£º¶ÔÊ¶±ðÎª½ûÖ¹»ì½½µÄ´¦Àí
 		//{
 		//	EXEC SQL
 		//	  UPDATE  TPSSM10
@@ -698,7 +698,7 @@ l_sqlupd:
 		//		 AND  PONO_STATUS < 82
 		//		   ;
 		//}//20250324
-		//ï¿½ï¿½ï¿½Â»ì½½ï¿½Ð¶ï¿½Â·ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½
+		//¸üÐÂ»ì½½ÅÐ¶ÏÂ·¾¶¡¢µÈ¼¶
 		EXEC SQL
 			UPDATE  TPSSM10
 			   SET  STANDBY2 = :tpssm10.intermix_type,
@@ -711,7 +711,7 @@ l_sqlupd:
 	}
 	else if(1 == heat_confm_flag)
 	{
-		//ï¿½ï¿½ï¿½ï¿½Êµï¿½ï¿½ï¿½ì½½ï¿½ï¿½ï¿½ï¿½
+		//¸üÐÂÊµ¼¨»ì½½·ÖÀà
 		EXEC SQL
 			UPDATE  TPSSM40
 			   SET  INTERMIX_TYPE_FACT = :tpssm10.intermix_type,
@@ -721,7 +721,7 @@ l_sqlupd:
 			     ;
 	}
 
-	//ï¿½ï¿½ï¿½ï¿½Öµ
+	//·µ»ØÖµ
 	bcls_ret->SetColName(1, 1, "intermix_type");
 	bcls_ret->SetColVal(1, 1, "intermix_type", tpssm10.intermix_type);
 
@@ -733,12 +733,12 @@ l_sqlerror:
   s.flag = -1;
   sprintf(s.msg, "%.*s", sqlca.sqlerrmc, sqlca.sqlerrml);
   goto l_return;
-l_logicerror: //Òµï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½ï¿½
+l_logicerror: //ÒµÎñÂß¼­´íÎó
   s.flag = -1;
   goto l_return;
 l_return:
   EDLog(1,1, "---------------------------- f_pssm_mix_type() end ----------------------");
-  /* ï¿½ï¿½ï¿½ï¿½ÏµÍ³ï¿½ï¿½ï¿½ï¿½ */
+  /* ·µ»ØÏµÍ³²ÎÊý */
   doFlag = s.flag;
   bcls_ret->SetSYS(s);  
   return doFlag;
@@ -752,10 +752,10 @@ int f_sqlString_creator(char use_diff[4],char refine_route_codechar1[21], char p
 	char v_table1[8] = " ";
 	char v_table2[8] = " ";
 	
-	int refine_len = 0;   //ï¿½ï¿½ï¿½ï¿½Â·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	int refine_len = 0;   //¾«Á¶Â·¾¶³¤¶È
 
 	EXEC SQL INCLUDE SQLCA;
-	/* ï¿½ï¿½SQLï¿½ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½ÃµÄ±ï¿½ï¿½ï¿½ */
+	/* ÔÚSQLÓï¾äÖÐÊ¹ÓÃµÄ±äÁ¿ */
 	EXEC SQL BEGIN DECLARE SECTION; 
 		char st_sample_entr_no10[13] = " ";
 		char st_sample_no10[16] = " ";
@@ -771,7 +771,7 @@ int f_sqlString_creator(char use_diff[4],char refine_route_codechar1[21], char p
 	strcpy(pono10, pono1);
 	strcpy(pono40, pono4);
 	strcpy(refine_route_code10, refine_route_codechar1);
-	//È¡ï¿½ï¿½Â¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	//È¡±¾Â¯ÊÔÑùºÅ
 	refine_len = strlen(refine_route_code10);
 	if(0 == refine_len || ' ' == refine_route_code10[refine_len-1] || '\0' == refine_route_code10[refine_len-1])
 	{
@@ -811,7 +811,7 @@ int f_sqlString_creator(char use_diff[4],char refine_route_codechar1[21], char p
 		strcpy(v_table1, "tqmts25");
 	}
 
-	//È¡ï¿½ï¿½Â¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Ö»È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	//È¡ÉÏÂ¯ÊÔÑùºÅ Ö»È¡´ú±íÑù
 	EXEC SQL 
 		SELECT  ST_SAMPLE_ENTR_NO,ST_SAMPLE_NO
 		   INTO  :st_sample_entr_no40,:st_sample_no40
@@ -864,7 +864,7 @@ int f_sqlString_creator(char use_diff[4],char refine_route_codechar1[21], char p
 		strcat(sql_str2,"') AS b ");
 	}
 	
-	//ï¿½ï¿½Ï¾ï¿½Ì¬ï¿½ï¿½ï¿½ï¿½Ñ¯
+	//½áºÏ¾²Ì¬±í²éÑ¯
 	strcpy(sql_str, "SELECT t.ELM_CODE,t.ELM_DIFF,NVL(a.ELM_ACT,0),NVL(b.ELM_ACT,0) FROM((SELECT ELM_CODE,ELM_DIFF FROM TPSSMDA WHERE USE_DIFF = '");
 	strcat(sql_str, use_diff);
 	strcat(sql_str, "') AS t LEFT JOIN");
@@ -884,7 +884,7 @@ l_sqlerror:
 }
 
 /* ------------------------------------------------------------------ */
-/* ï¿½ï¿½ï¿½ï¿½ï¿½Ù»ì½½ï¿½ï¿½ï¿½ï¿½Êµï¿½ï¿½                                                  */
+/* ÎÞÁ¿¸Ù»ì½½ÆÀ¹ÀÊµÏÖ                                                  */
 /* ------------------------------------------------------------------ */
 
 static void f_mix_trim(char *s)
@@ -961,20 +961,20 @@ static double f_mix_scale(const char *code, double elm_diff,
 	double scale_min = 0.0;
 	double m;
 
-	/* 1. Ä¿ï¿½ï¿½ï¿½ï¿½Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½ */
+	/* 1. Ä¿±ê¸ÖÖÖ¹«²î°ë¿í */
 	si = f_mix_find_spec(spec, n_spec, code);
 	if((si >= 0) && (spec[si].elm_std_max > spec[si].elm_std_min))
 	{
 		scale = (spec[si].elm_std_max - spec[si].elm_std_min) / 2.0;
 	}
 
-	/* 2. Ô­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½î¶µï¿½ï¿½ */
+	/* 2. Ô­¹¤ÒÕÔÊÐí²î¶µµ× */
 	if((scale <= 0.0) && (elm_diff > 0.0))
 	{
 		scale = elm_diff;
 	}
 
-	/* 3. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¡ï¿½ß¶ï¿½ */
+	/* 3. ÅäÖÃ×îÐ¡³ß¶È */
 	ci = f_mix_find_cfg(cfg, n_cfg, code);
 	if(ci >= 0)
 	{
@@ -985,7 +985,7 @@ static double f_mix_scale(const char *code, double elm_diff,
 		scale = scale_min;
 	}
 
-	/* 4. ï¿½ï¿½Ô³ß¶È¶ï¿½ï¿½ï¿½ */
+	/* 4. Ïà¶Ô³ß¶È¶µµ× */
 	if(scale <= 0.0)
 	{
 		m = fabs(val_cur);
@@ -996,7 +996,7 @@ static double f_mix_scale(const char *code, double elm_diff,
 		scale = (m > 1e-9) ? (m * 0.05) : 1e-6;
 	}
 
-	/* 5. ï¿½ï¿½ï¿½Õ²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
+	/* 5. ×îÖÕ²»µÍÓÚÅäÖÃÏÂÏÞ */
 	if((scale_min > 0.0) && (scale < scale_min))
 	{
 		scale = scale_min;
@@ -1119,7 +1119,7 @@ int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code
 	q_st_pre[20] = '\0';
 	sql_string[0] = '\0';
 
-	/* 1. Ôªï¿½ï¿½È¨ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú»ï¿½Îªï¿½ï¿½Ê±Ê¹ï¿½ï¿½Ä¬ï¿½ï¿½Öµ */
+	/* 1. ÔªËØÈ¨ÖØÅäÖÃ£»±í²»´æÔÚ»òÎª¿ÕÊ±Ê¹ÓÃÄ¬ÈÏÖµ */
 	EXEC SQL WHENEVER SQLERROR CONTINUE;
 	EXEC SQL DECLARE c_mix_weight CURSOR FOR
 		SELECT ELM_CODE, WEIGHT, SCALE_MIN, HARD_DELTA
@@ -1149,7 +1149,7 @@ int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code
 	}
 	EXEC SQL WHENEVER SQLERROR GOTO l_sqlerror;
 
-	/* 2. ï¿½ï¿½Ç°Â¯Ä¿ï¿½ï¿½ï¿½ï¿½Ö³É·Ö±ï¿½×¼ */
+	/* 2. µ±Ç°Â¯Ä¿±ê¸ÖÖÖ³É·Ö±ê×¼ */
 	EXEC SQL DECLARE c_mix_spec CURSOR FOR
 		SELECT ELM_CODE, ELM_STD_MIN, ELM_STD_MAX
 		  FROM TQMTS02
@@ -1174,7 +1174,7 @@ int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code
 	}
 	EXEC SQL CLOSE c_mix_spec;
 
-	/* 3. È¡Ç°ï¿½ï¿½ï¿½ï¿½Â¯Êµï¿½Ê³É·Ö£ï¿½ï¿½ï¿½ï¿½ï¿½Ô­ï¿½ï¿½Ì¬ SQLï¿½ï¿½ */
+	/* 3. È¡Ç°ºóÁ½Â¯Êµ¼Ê³É·Ö£¨ÑØÓÃÔ­¶¯Ì¬ SQL£© */
 	if(0 != f_sqlString_creator(q_mode, q_route, q_pono_cur, q_pono_pre,
 	                            q_st_cur, q_st_pre, sql_string))
 	{
@@ -1196,7 +1196,7 @@ int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code
 		e_elm_code[7] = '\0';
 		f_mix_trim(e_elm_code);
 
-		/* PTi Ôªï¿½ï¿½Ö»ï¿½Û¼Æ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½Ø±È½ï¿½ */
+		/* PTi ÔªËØÖ»ÀÛ¼Æ£¬²»µ¥¶À²ÎÓëÖðÔªËØ±È½Ï */
 		if(f_mix_is_pti(e_elm_code))
 		{
 			cur_pti += e_val_cur;
@@ -1208,7 +1208,7 @@ int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code
 			continue;
 		}
 
-		/* ï¿½ï¿½Ì¬ï¿½ï¿½ï¿½Ø¸ï¿½Ôªï¿½ï¿½Ö»È¡ï¿½ï¿½Ò»ï¿½ï¿½ */
+		/* ¾²Ì¬±íÖØ¸´ÔªËØÖ»È¡µÚÒ»Ìõ */
 		if(f_mix_find_eval(ev, n_ev, e_elm_code) >= 0)
 		{
 			continue;
@@ -1246,7 +1246,7 @@ int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code
 	}
 	EXEC SQL CLOSE c_mix_eval;
 
-	/* 4. PTi ï¿½Ï³ï¿½Ôªï¿½ï¿½ */
+	/* 4. PTi ºÏ³ÉÔªËØ */
 	if((pti_cnt > 0) && (pti_scale > 0.0) && (n_ev < MIX_MAX_ELM))
 	{
 		memset(&ev[n_ev], 0, sizeof(MIX_ELM_EVAL));
@@ -1263,7 +1263,7 @@ int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code
 		n_ev++;
 	}
 
-	/* 5. ï¿½ï¿½ï¿½ï¿½ delta / impact / D */
+	/* 5. »ã×Ü delta / impact / D */
 	for(i = 0; i < n_ev; i++)
 	{
 		if((!ev[i].compared) || (ev[i].scale <= 0.0))
@@ -1303,7 +1303,7 @@ int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code
 	else if(d_index < MIX_LEVEL_D4) level = 4;
 	else level = 5;
 
-	/* ï¿½ï¿½Ôªï¿½ï¿½Ó²ï¿½ï¿½ÖµÒ»Æ±ï¿½ï¿½ï¿½ï¿½ */
+	/* µ¥ÔªËØÓ²ãÐÖµÒ»Æ±Éý¼¶ */
 	if(escalate && (level < MIX_HARD_LEVEL))
 	{
 		level = MIX_HARD_LEVEL;
