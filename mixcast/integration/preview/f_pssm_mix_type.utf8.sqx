@@ -1,0 +1,1351 @@
+/* ****************************************************************************
+*	Copyright (c) Baosight Corporation 2012 . All Rights Reserved.
+*  	MG2SM 宝信生产执行系统
+*****************************************************************************	
+*  程序名称			: f_pssm_mix_type
+*  程序描述			: 根据成分判断混浇分类(计划--大包上台之前计算出来)(实际--炉次确定的时候调用计算出来)
+*  备注说明			: 1、中间包第一炉且为浇次第一炉代码为“A”。
+                              2、中间包第一炉且不是为浇次第一炉，按照以下条件判断：（建立静态表1）
+        1）、碳C相差0.08%；
+        2）、锰Mn相差0.5%；
+        3）、铜Cu相差0.15%
+        4）、钛当量PTi相差0.15%（Pti为元素Ti+V+Ni+Nb+Cr+Mo
+        5）、磷P相差0.03%
+        6）、非IF钢与IF钢换包连浇（2个出钢记号在连铸标准中钢组为小于2和大于2的关系） 
+     ***上面其中一个条件超出将混浇代码置为“C”；
+         ***上面其中任何一个条件也不超出将混浇代码置为“B”；
+3、不是中间包第一炉。
+     *** 炼钢L3连铸作业计划中下一炉混浇标志为0(原画面中为空白)、1、2、4时，混浇代码不变。
+4、下一炉混浇标志为3。
+     4.1 比较前后炉次化学成分对含铜与非含铜（铜Cu相差0.2%）、非IF钢与IF钢连浇（2个出钢记号在连铸标准中钢组为小于2和大于2的关系） 以及碳C相差0.08%、锰Mn相差0.6%，建立静态表2。    
+    ***满足上面其中一个条件将混浇代码置为“7”；
+     4.2比较前后炉次化学成分对碳C相差0.04%、锰Mn相差0.3%；钛当量PTi相差0.04%（Pti为元素Ti+V+Ni）、碳当量相差0.08％，建立静态表3。  
+        ***如果上面其中一个条件超出将混浇代码置为“6”；
+            ***如果上面其中如何一个条件未超出并且C、Mn、PTi未超出上一炉标准范围将混浇代码置为“8”；
+                 ***如果上面其中如何一个条件未超出并且C、Mn、PTi之一超出上一炉标准范围将混浇代码置为“5”；
+
+	 heat_confm_flag 炉次确定标记：0-计划或成分变更，修改计划混浇分类
+	                               1-炉次确定，修改实际混浇分类
+
+*  改造说明（无量纲评估，替代原固定允许差比较）:
+*     1. 中间包第一炉：mix1 元素集计算 D 和 1-5 级；1-2 级置 B，3-5 级置 C；
+*     2. 非中间包第一炉：mix3 元素集计算 D；1-2 级继续原 C/Mn/PTi 范围校验(5/8)，
+*        3 级置 6，4-5 级置 7；
+*     3. 尺度 S 优先取当前炉钢种 TQMTS02 的公差半宽，缺失时回退 TPSSMDA.ELM_DIFF；
+*     4. 权重 w 和单元素硬阈值见 PSSM_ELM_WEIGHT 表；
+*     5. 计算明细按 "等级:D:主导元素" 写入 STANDBY3；
+*     6. 上线前先执行 pssm_elm_weight_ddl.sql 创建 PSSM_ELM_WEIGHT。
+*
+*  修改历史			: 		
+*  		2014-04-28  	weichenxiang			(ADD)程序建立
+*			... ...
+* **************************************************************************** */		
+/***** C/C++ 的标准头文件部分 *****/
+#include <stdio.h>
+#include <ctype.h>
+#include <string.h>
+#include <stdarg.h>
+#include <math.h>  
+/* EI头文件 */
+#include <EI_TUXClass.h>
+
+/* ------------------------------------------------------------------ */
+/* 无量纲混浇评估模型                                                  */
+/*   delta = |当前值-上炉值| / S                                       */
+/*   I     = w * delta                                                 */
+/*   D     = alpha * max(delta) + (1-alpha) * 加权平均(delta)           */
+/* ------------------------------------------------------------------ */
+#define MIX_MAX_ELM        64
+#define MIX_ALPHA          0.60
+#define MIX_LEVEL_D1       0.50
+#define MIX_LEVEL_D2       1.00
+#define MIX_LEVEL_D3       2.00
+#define MIX_LEVEL_D4       3.50
+#define MIX_HARD_LEVEL     4
+#define MIX_DEF_WEIGHT     1.0
+#define MIX_DEF_HARD       3.0
+
+typedef struct {
+	char   elm_code[8];
+	double weight;
+	double scale_min;
+	double hard_delta;
+} MIX_ELM_CFG;
+
+typedef struct {
+	char   elm_code[8];
+	double elm_std_min;
+	double elm_std_max;
+	int    has;
+} MIX_ELM_SPEC;
+
+typedef struct {
+	char   elm_code[8];
+	double val_cur;
+	double val_pre;
+	double elm_diff;
+	double weight;
+	double scale_min;
+	double hard_delta;
+	double scale;
+	double delta;
+	double impact;
+	int    compared;
+} MIX_ELM_EVAL;
+
+typedef struct {
+	double d_index;
+	double d_mean;
+	double d_max;
+	int    level;
+	int    elem_cnt;
+	int    escalate;
+	char   dominant[8];
+	double dominant_impact;
+	double dominant_delta;
+	double cur_C;
+	double pre_C;
+	int    has_C;
+	double cur_Mn;
+	double pre_Mn;
+	int    has_Mn;
+	double cur_PTi;
+	double pre_PTi;
+	int    pti_cnt;
+	char   detail[20];
+} MIX_EVAL_RESULT;
+
+int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code,
+                             const char *pono_cur, const char *pono_pre,
+                             const char *st_no_cur, const char *st_no_pre,
+                             MIX_EVAL_RESULT *result);
+
+const char *f_mix_route_c(const char *elm_code);
+const char *f_mix_route_6(const char *elm_code);
+const char *f_mix_route_7(const char *elm_code);
+
+//函数申明
+int f_sqlString_creator(char use_diff[4], char refine_route_codechar1[21], char pono1[9], char pono4[9], char st_no10[21], char st_no40[21], char*);
+//int f_pssm10_mix_st(EIClass * bcls_rec, EIClass * bcls_ret);
+
+int f_pssm_mix_type(EIClass * bcls_rec, EIClass * bcls_ret) 
+{
+	EDLog(1, 1, " **************f_pssm_mix_type Begin（2025-03-24） *****************");
+
+	/* 程序用变量 */
+	int heat_confm_flag = 0;
+	int doFlag = 0;
+	int fetchRowCount;
+
+	MIX_EVAL_RESULT mix_result;
+	//计算'5'or'8'用变量
+	double tpssm10_elm_C = 0;
+	double tpssm10_elm_Mn = 0;
+	double tpssm10_elm_PTi = 0;
+	double tpssm10_elm_PTi_min = 0;
+	double tpssm10_elm_PTi_max = 0;
+	double tpssm40_elm_C = 0;
+	double tpssm40_elm_Mn = 0;
+	double tpssm40_elm_PTi = 0;
+	double tpssm40_elm_PTi_min = 0;
+	double tpssm40_elm_PTi_max = 0;
+
+	EXEC SQL INCLUDE SQLCA;
+	/* 使用的表结构变量 */
+	EXEC SQL INCLUDE 'tpssm10.h' ;
+	EXEC SQL INCLUDE 'tpssm40.h' ;	
+	EXEC SQL INCLUDE 'tpssmda.h' ;	
+
+	/* 在SQL语句中使用的变量 */
+	EXEC SQL BEGIN DECLARE SECTION; 
+		char v_create_time[15];            /* 记录创建时刻 */
+		char v_main_backlog_code[2];	    /* 主工序代码 */
+		/*char v_pono[7] = " ";
+		char v_pono_pre[7] = " ";  20170407 laiwenbin  材料号扩位 */
+		char v_pono[9] = " ";
+		char v_pono_pre[9] = " ";
+		char slab_place_std_pre[2] = " ";
+		char slab_place_std[2] = " ";
+
+		sqlint32 v_count = 0;
+
+		char v_cast_no[7] = "";
+		sqlint32 v_cast_div_no = 0;
+
+		char sql_string[500] = " ";
+		char steel_class_code1[3] = " ";
+		char steel_class_code2[3] = " ";
+		sqlint32 steel_class_IF = 0;
+		char his_intermix_type[3] = "";
+
+		char elm_calc_str[20] = "";
+
+		char v_tm_idx_1[5] = " ";
+		char v_tm_idx_2[5] = " ";
+		char v_tm_idx_3[5] = " ";
+		char v_tm_idx_4[5] = " ";
+	EXEC SQL END DECLARE SECTION;
+  
+	/* 设置出错处理 */
+	EXEC SQL WHENEVER SQLERROR GOTO l_sqlerror;
+
+	gettime(v_create_time);
+	bcls_rec->GetSYS(&s);
+
+	//获得输入参数
+	bcls_rec->GetColVal(1, 1, "pono"     ,       v_pono         );  //当前炉pono
+	bcls_rec->GetColVal(1, 1, "pono_pre" ,       v_pono_pre     );  //上一炉pono
+	bcls_rec->GetColVal(1, 1, "heat_confm_flag", &heat_confm_flag);  //炉次确定标记
+	strcpy(v_main_backlog_code, "B");
+    
+	EDLog(1, 1, "pono=[%s]"    ,v_pono);  
+	EDLog(1, 1, "pono_pre=[%s]",v_pono_pre);  
+	
+	//程序处理开始--------------------------------------------------------------------
+	//检查传入参数
+	if(strcmp(v_pono," ")==0)
+	{
+		sprintf(s.msg, "传入参数pono[%s]为空。", v_pono);
+		EDLog(1,1, "校验：[%s]", s.msg);
+		goto l_logicerror;
+	}	
+	
+	//初始化1
+	steel_class_IF = 0;
+	memset(&mix_result, 0, sizeof(mix_result));
+	strcpy(sql_string, " ");
+	strcpy(steel_class_code1, " ");
+	strcpy(steel_class_code2, " ");
+
+	//初始化2
+	strcpy(tpssm10.pono,"");
+	tpssm10.cc_seq = 0;
+	tpssm40.cc_seq = 0;
+	strcpy(tpssm10.st_no, "");
+    
+	EXEC SQL
+	  SELECT PONO, CC_SEQ, ST_NO, RESTRAND_FLG, TD_CHG_FLG, INTERMIX_FLAG_PONO, REFINE_ROUTE_CODE, INTERMIX_TYPE,STANDBY2,STANDBY1
+	    INTO :tpssm10.pono,:tpssm10.cc_seq,:tpssm10.st_no,:tpssm10.restrand_flg, :tpssm10.td_chg_flg, :tpssm10.intermix_flag_pono, :tpssm10.refine_route_code, :his_intermix_type, :tpssm10.standby2, :tpssm10.standby1
+	    FROM TPSSM10
+	   WHERE PONO  = :v_pono
+	     AND MAIN_BACKLOG_CODE = :v_main_backlog_code
+	       ;
+	if (sqlca.sqlcode == M_NO_DATA_FOUND) 
+	{
+		//炉次已确定
+		heat_confm_flag = 1;
+
+		EXEC SQL
+		  SELECT PONO, CC_SEQ, ST_NO, RESTRAND_FLG, TD_CHG_FLG, INTERMIX_FLAG_PONO, REFINE_ROUTE_CODE, INTERMIX_TYPE,STANDBY2,STANDBY1
+			INTO :tpssm10.pono,:tpssm10.cc_seq,:tpssm10.st_no,:tpssm10.restrand_flg, :tpssm10.td_chg_flg, :tpssm10.intermix_flag_pono, :tpssm10.refine_route_code, :his_intermix_type, :tpssm10.standby2, :tpssm10.standby1
+			FROM TPSSM40
+		   WHERE PONO  = :v_pono
+			 AND MAIN_BACKLOG_CODE = :v_main_backlog_code
+			   ;
+		if (sqlca.sqlcode == M_NO_DATA_FOUND) 
+		{
+			EDLog	(1,1,"制造命令pono sqlca.sqlcode == M_NO_DATA_FOUND");
+			goto l_logicerror;
+		}
+	}
+
+	//--------------查询上炉信息--------------------
+	/* 炉次确定调用,只需传入本炉次pono */
+	if(1 == heat_confm_flag)
+	{
+		//查找本炉次pono浇次分割号
+		EXEC SQL
+			SELECT  CAST_NO, CAST_DIV_NO,REC_REVISE_TIME
+			  INTO  :v_cast_no,:v_cast_div_no,:tpssm40.rec_revise_time
+			  FROM  TPSSM51
+		     WHERE  PONO = :v_pono
+			     ;	     
+	}
+	else
+	{
+		//查找本炉次pono浇次分割号
+		EXEC SQL
+			SELECT  CAST_NO, CAST_DIV_NO,REC_REVISE_TIME
+			  INTO  :v_cast_no,:v_cast_div_no,:tpssm40.rec_revise_time
+			  FROM  TPSSM31
+		     WHERE  PONO = :v_pono
+			     ;
+	}
+
+	//查找上一炉次pono
+	EXEC SQL
+		SELECT  PONO
+		  INTO  :v_pono_pre
+		  FROM ((SELECT PONO,REC_REVISE_TIME,CAST_NO,CAST_DIV_NO FROM TPSSM51) UNION (SELECT PONO,REC_REVISE_TIME,CAST_NO,CAST_DIV_NO FROM TPSSM31))
+	     WHERE  CAST_NO = :v_cast_no
+		   AND  CAST_DIV_NO = :v_cast_div_no - 1
+		   AND  abs(to_date(REC_REVISE_TIME,'yyyy-mm-dd hh24:mi:ss') - to_date(:tpssm40.rec_revise_time,'yyyy-mm-dd hh24:mi:ss')) < 2*24*3600
+	  ORDER BY  abs(to_date(REC_REVISE_TIME,'yyyy-mm-dd hh24:mi:ss') - to_date(:tpssm40.rec_revise_time,'yyyy-mm-dd hh24:mi:ss'))
+         FETCH  FIRST 1 ROWS ONLY
+		     ;
+	if (sqlca.sqlcode == M_NO_DATA_FOUND)
+	{
+		EDLog(1, 1, "v_pono[%s]为浇次第一炉", v_pono);
+		strcpy(tpssm10.intermix_type, "A");
+		strcpy(tpssm10.intermix_flag_pono, "3");
+		strcpy(tpssm10.intermix_type_route, "A10");
+		goto l_sqlupd;
+	}
+
+	/* 机号计算 */
+	EXEC SQL
+	  SELECT COUNT(DISTINCT CC_MACH_NO)
+	    INTO :v_count
+		FROM TPSSM10
+	   WHERE PONO in (:v_pono,:v_pono_pre)
+	       ;
+	if(1 < v_count)
+	{
+		sprintf(s.msg, "传入参数pono_pre[%s],pono[%s]连铸记号不同。", v_pono_pre,v_pono);
+		EDLog(1,1, "校验：[%s]", s.msg);
+		goto l_logicerror;
+	}
+	//--------------查询上炉信息end--------------------
+
+	//--------------测试用代码----------------------
+	strcpy(tpssm10.intermix_flag_pono,tpssm10.standby1);
+	strcpy(his_intermix_type,tpssm10.standby2);
+	//--------------   end    ----------------------
+
+	//初始化sql
+	strcpy(sql_string, " ");
+	strcpy(tpssm10.intermix_type, " ");
+
+	//对浇次第一炉进行判断
+	if(1 == tpssm10.restrand_flg)
+	{
+		strcpy(tpssm10.intermix_type, "A");
+		strcpy(tpssm10.intermix_flag_pono, "3");
+		strcpy(tpssm10.intermix_type_route, "A10");
+		goto l_sqlupd;
+	}
+	else if(strcmp(v_pono_pre," ")==0 && 1 != heat_confm_flag)
+	{
+		sprintf(s.msg, "传入参数pono_pre[%s]为空。", v_pono_pre);
+		EDLog(1,1, "校验：[%s]", s.msg);
+		goto l_logicerror;
+	}
+
+	//获取前一炉信息
+	EXEC SQL
+	  SELECT PONO, ST_NO, RESTRAND_FLG, TD_CHG_FLG
+		INTO :tpssm40.pono,:tpssm40.st_no,:tpssm40.restrand_flg, :tpssm40.td_chg_flg
+		FROM TPSSM10
+	   WHERE PONO  = :v_pono_pre
+	     AND MAIN_BACKLOG_CODE = :v_main_backlog_code
+		   ;	
+	if(sqlca.sqlcode == M_NO_DATA_FOUND)
+	{
+		EXEC SQL
+		  SELECT PONO, ST_NO, RESTRAND_FLG, TD_CHG_FLG
+			INTO :tpssm40.pono,:tpssm40.st_no,:tpssm40.restrand_flg, :tpssm40.td_chg_flg
+			FROM TPSSM40
+		   WHERE PONO  = :v_pono_pre
+			 AND MAIN_BACKLOG_CODE = :v_main_backlog_code
+			   ;
+		if (sqlca.sqlcode == M_NO_DATA_FOUND) 
+		{
+			EDLog	(1,1,"制造命令pono_pre sqlca.sqlcode == M_NO_DATA_FOUND");
+			goto l_logicerror;
+		}
+	}
+
+	//出钢记号
+	if(0 == strcmp(tpssm10.st_no,tpssm40.st_no))
+	{
+		strcpy(tpssm10.intermix_type, "0");
+		strcpy(tpssm10.intermix_flag_pono, "0");
+		strcpy(tpssm10.intermix_type_route, "000");
+		goto l_sqlupd;
+	}
+
+	//IF钢判断,steel_class_IF为0则是IF钢(wcx20130619 修改为目标碳大于50ppm和小于50ppm关系 注:50ppm = 0.0050%)
+	EXEC SQL
+		SELECT  :steel_class_IF + COUNT(ELM_CODE)
+		  INTO  :steel_class_IF
+		  FROM  TQMTS02
+	     WHERE  ST_NO = :tpssm10.st_no
+		   AND  ELM_CODE = '012'
+		   AND  ELM_STD_AIM > 0.005
+		     ;
+
+	EXEC SQL
+		SELECT  :steel_class_IF + COUNT(ELM_CODE)
+		  INTO  :steel_class_IF
+		  FROM  TQMTS02
+	     WHERE  ST_NO = :tpssm40.st_no
+		   AND  ELM_CODE = '012'
+		   AND  ELM_STD_AIM > 0.005
+		     ;
+	//如果为IF钢,则steel_class_IF 一次加1,一次加0 等于1,否则要么两次都加0或者加1 等于0或2;因此自减一0则为IF钢.
+	steel_class_IF--;
+
+	EDLog(1,1,"------获取计划信息结束--------处理开始-----------");
+
+	//1-中间包第一炉进行判断
+	if(1 == tpssm10.td_chg_flg)
+	{
+		//板坯位置充当基准
+		EXEC SQL
+			SELECT  SLAB_PLACE_STD
+			  INTO  :slab_place_std_pre
+			  FROM  TQMTS0X
+			 WHERE  ST_NO = :tpssm40.st_no
+			   AND  SLAB_PLACE_STD in ('3','5','6','7','8')
+				 ;
+		EXEC SQL
+			SELECT  SLAB_PLACE_STD
+			  INTO  :slab_place_std
+			  FROM  TQMTS0X
+			 WHERE  ST_NO = :tpssm10.st_no
+			   AND  SLAB_PLACE_STD in ('2','5','6','7','8')
+				 ;
+		if(0 != strcmp(slab_place_std_pre," ") && 0 != strcmp(slab_place_std," "))
+		{
+			strcpy(tpssm10.intermix_type, "B");
+			strcpy(tpssm10.intermix_flag_pono, "2");
+			strcpy(tpssm10.intermix_type_route, "B10");
+			goto l_sqlupd;
+		}
+
+		//静态表1-成分判断
+		if(0 == steel_class_IF)
+		{
+			strcpy(tpssm10.intermix_type, "C");
+			strcpy(tpssm10.intermix_flag_pono, "3");
+			strcpy(tpssm10.intermix_type_route, "C26");
+			goto l_sqlupd;
+		}
+		else
+		{
+			/* 无量纲混浇评估：mix1 元素集 */
+			if(0 != f_eval_mix_dimensionless("mix1", tpssm10.refine_route_code,
+			                                 tpssm10.pono, tpssm40.pono,
+			                                 tpssm10.st_no, tpssm40.st_no,
+			                                 &mix_result))
+			{
+				goto l_logicerror;
+			}
+			sprintf(elm_calc_str, "%d:%.2f:%s", mix_result.level,
+			        mix_result.d_index,
+			        (mix_result.dominant[0] != '\0') ? mix_result.dominant : "-");
+			if(mix_result.level >= 3)
+			{
+				strcpy(tpssm10.intermix_type, "C");
+				strcpy(tpssm10.intermix_flag_pono, "3");
+				strcpy(tpssm10.intermix_type_route, f_mix_route_c(mix_result.dominant));
+			}
+			else
+			{
+				strcpy(tpssm10.intermix_type, "B");
+				strcpy(tpssm10.intermix_flag_pono, "2");
+				strcpy(tpssm10.intermix_type_route, "B11");
+			}
+			goto l_sqlupd;
+		}//0 != steel_class_IF	
+	}//end 中间包第一炉进行判断
+	
+	//2-非中间包第一炉
+	//特例:花纹板 本炉与上炉出钢记号第七位都为"F"
+	/*if(('F' == tpssm10.st_no[6]) && ('F' == tpssm40.st_no[6]))
+	{
+		strcpy(tpssm10.intermix_type, "8");
+		strcpy(tpssm10.intermix_flag_pono, "3");
+		strcpy(tpssm10.intermix_type_route, "810");
+		goto l_sqlupd;
+	}
+	else if(0 == steel_class_IF)*///20260714
+	if(0 == steel_class_IF)
+	{
+		strcpy(tpssm10.intermix_type, "7");
+		strcpy(tpssm10.intermix_flag_pono, "4");
+		strcpy(tpssm10.intermix_type_route, "D14");
+		goto l_sqlupd;
+	}
+	
+	/* 无量纲混浇评估：mix3 元素集（含 C/Mn/Cu/P/CE/PTi） */
+	{
+		if(0 != f_eval_mix_dimensionless("mix3", tpssm10.refine_route_code,
+		                                 tpssm10.pono, tpssm40.pono,
+		                                 tpssm10.st_no, tpssm40.st_no,
+		                                 &mix_result))
+		{
+			goto l_logicerror;
+		}
+		sprintf(elm_calc_str, "%d:%.2f:%s", mix_result.level,
+		        mix_result.d_index,
+		        (mix_result.dominant[0] != '\0') ? mix_result.dominant : "-");
+
+		if(mix_result.level >= 4)
+		{
+			/* 严重/禁止：按原 mix2 的 7 类处理 */
+			strcpy(tpssm10.intermix_type, "7");
+			strcpy(tpssm10.intermix_flag_pono, "3");
+			strcpy(tpssm10.intermix_type_route, f_mix_route_7(mix_result.dominant));
+			goto l_sqlupd;
+		}
+		else if(3 == mix_result.level)
+		{
+			/* 较严重：按原 mix3 的 6 类处理 */
+			strcpy(tpssm10.intermix_type, "6");
+			strcpy(tpssm10.intermix_flag_pono, "3");
+			strcpy(tpssm10.intermix_type_route, f_mix_route_6(mix_result.dominant));
+			goto l_sqlupd;
+		}
+
+		/* 1-2 级：继续做原 C/Mn/PTi 范围校验，决定 5 或 8 */
+		if(mix_result.has_C)
+		{
+			tpssm10_elm_C = mix_result.cur_C;
+			tpssm40_elm_C = mix_result.pre_C;
+		}
+		if(mix_result.has_Mn)
+		{
+			tpssm10_elm_Mn = mix_result.cur_Mn;
+			tpssm40_elm_Mn = mix_result.pre_Mn;
+		}
+		tpssm10_elm_PTi = mix_result.cur_PTi;
+		tpssm40_elm_PTi = mix_result.pre_PTi;
+	}
+
+	//当前炉成分在上炉成分范围内判断('5'或'8')					
+	EXEC SQL DECLARE tqmts02_5or8 CURSOR FOR
+		SELECT  ELM_CODE, ELM_STD_MIN, ELM_STD_MAX
+		  FROM  TQMTS02
+	     WHERE  ST_NO = :tpssm40.st_no
+		   AND  ELM_CODE in('012', '055', '048', '051', '058', '052', '093', '096')
+		     ;
+	EXEC SQL OPEN tqmts02_5or8;
+	for( ; ;)
+	{
+		EXEC SQL FETCH tqmts02_5or8 INTO :tpssmda.elm_code,:tpssmda.elm_std_min,:tpssmda.elm_std_max;
+		if (sqlca.sqlcode == M_NO_DATA_FOUND) break;
+		
+		if(0 == strcmp(tpssmda.elm_code, "012"))
+		{
+			if((tpssm10_elm_C < tpssmda.elm_std_min) || (tpssm10_elm_C > tpssmda.elm_std_max))
+			{
+				strcpy(tpssm10.intermix_type, "5");
+				strcpy(tpssm10.intermix_flag_pono, "3");
+				strcpy(tpssm10.intermix_type_route, "D51");
+			}
+		}
+		else if(0 == strcmp(tpssmda.elm_code, "055"))
+		{
+			if((tpssm10_elm_Mn < tpssmda.elm_std_min) || (tpssm10_elm_Mn > tpssmda.elm_std_max))
+			{
+				strcpy(tpssm10.intermix_type, "5");
+				strcpy(tpssm10.intermix_flag_pono, "3");
+				strcpy(tpssm10.intermix_type_route, "D52");
+			}
+		}
+		else if((0 == strcmp(tpssmda.elm_code, "048")) || (0 == strcmp(tpssmda.elm_code, "051")) || (0 == strcmp(tpssmda.elm_code, "058")) || (0 == strcmp(tpssmda.elm_code, "052"))  || (0 == strcmp(tpssmda.elm_code, "093")) || (0 == strcmp(tpssmda.elm_code, "096")))//增加Cr 52+Nb 93+Mo 96
+		{
+			//PTi范围计算
+			tpssm40_elm_PTi_min += tpssmda.elm_std_min;
+			tpssm40_elm_PTi_max += tpssmda.elm_std_max;
+		}
+	}
+	EXEC SQL CLOSE tqmts02_5or8;
+	//PTi在范围内判断
+	if(0 != strcmp(tpssm10.intermix_type, "5"))
+	{
+		if((tpssm10_elm_PTi < tpssm40_elm_PTi_min) || (tpssm10_elm_PTi > tpssm40_elm_PTi_max))
+		{
+			strcpy(tpssm10.intermix_type, "5");
+			strcpy(tpssm10.intermix_flag_pono, "3");
+			strcpy(tpssm10.intermix_type_route, "D53");
+		}
+		else
+		{
+			strcpy(tpssm10.intermix_type, "8");
+			strcpy(tpssm10.intermix_flag_pono, "3");
+			strcpy(tpssm10.intermix_type_route, "D80");
+			goto l_sqlupd;
+		}	
+	}						
+
+	//上炉成分在当前炉成分范围内判断('5'或'8')					
+	EXEC SQL DECLARE tqmts02_8or5 CURSOR FOR
+		SELECT  ELM_CODE, ELM_STD_MIN, ELM_STD_MAX
+		  FROM  TQMTS02
+	     WHERE  ST_NO = :tpssm10.st_no
+		   AND  ELM_CODE in('012', '055', '048', '051', '058', '052', '093', '096')
+		     ;
+	EXEC SQL OPEN tqmts02_8or5;
+	for( ; ;)
+	{
+		EXEC SQL FETCH tqmts02_8or5 INTO :tpssmda.elm_code,:tpssmda.elm_std_min,:tpssmda.elm_std_max;
+		if (sqlca.sqlcode == M_NO_DATA_FOUND) break;
+		
+		if(0 == strcmp(tpssmda.elm_code, "012"))
+		{
+			if((tpssm40_elm_C < tpssmda.elm_std_min) || (tpssm40_elm_C > tpssmda.elm_std_max))
+			{
+				strcpy(tpssm10.intermix_type, "5");
+				strcpy(tpssm10.intermix_flag_pono, "3");
+				strcpy(tpssm10.intermix_type_route, "D54");
+			}
+		}
+		else if(0 == strcmp(tpssmda.elm_code, "055"))
+		{
+			if((tpssm40_elm_Mn < tpssmda.elm_std_min) || (tpssm40_elm_Mn > tpssmda.elm_std_max))
+			{
+				strcpy(tpssm10.intermix_type, "5");
+				strcpy(tpssm10.intermix_flag_pono, "3");
+				strcpy(tpssm10.intermix_type_route, "D55");
+			}
+		}
+		else if((0 == strcmp(tpssmda.elm_code, "048")) || (0 == strcmp(tpssmda.elm_code, "051")) || (0 == strcmp(tpssmda.elm_code, "058")) || (0 == strcmp(tpssmda.elm_code, "052"))  || (0 == strcmp(tpssmda.elm_code, "093")) || (0 == strcmp(tpssmda.elm_code, "096")))//增加Cr 52+Nb 93+Mo 96
+		{
+			//PTi范围计算
+			tpssm10_elm_PTi_min += tpssmda.elm_std_min;
+			tpssm10_elm_PTi_max += tpssmda.elm_std_max;
+		}
+	}
+	EXEC SQL CLOSE tqmts02_8or5;
+	//PTi在范围内判断
+	if(0 != strcmp(tpssm10.intermix_type, "5"))
+	{
+		if((tpssm40_elm_PTi < tpssm10_elm_PTi_min) || (tpssm40_elm_PTi > tpssm10_elm_PTi_max))
+		{
+			strcpy(tpssm10.intermix_type, "5");
+			strcpy(tpssm10.intermix_flag_pono, "3");
+			strcpy(tpssm10.intermix_type_route, "D56");
+		}
+		else
+		{
+			strcpy(tpssm10.intermix_type, "8");
+			strcpy(tpssm10.intermix_flag_pono, "3");
+			strcpy(tpssm10.intermix_type_route, "D81");
+		}
+	}
+
+l_sqlupd:
+	//更新表混浇分类代码
+	EDLog	(1,1,"PONO[%s]混浇分类 intermix_type =%s, heat_confm_flag[%d]", tpssm10.pono,tpssm10.intermix_type,heat_confm_flag);
+
+	if(0 == strcmp(tpssm10.intermix_type,"8"))
+	{
+		//----------------混浇基表校验----------------
+		//20240927：实现1个出钢记号可以对多个索引的维护规则
+		//可混浇1判定
+		EXEC SQL
+			SELECT TM_IDX
+				INTO :v_tm_idx_1
+			FROM TPSSM46
+			WHERE TM_IDX IN (SELECT TM_IDX FROM TPSSM46 WHERE ST_NO = :tpssm10.st_no)
+			AND ST_NO = :tpssm40.st_no
+			FETCH  FIRST 1 ROWS ONLY
+				;
+		if (sqlca.sqlcode == M_NO_DATA_FOUND)						
+		{
+			//允许混浇但需人工确认
+			EXEC SQL
+				SELECT TM_IDX
+					INTO  :v_tm_idx_4
+				FROM TPSSM47
+				WHERE TM_IDX IN (SELECT TM_IDX FROM TPSSM47 WHERE TM_IDX_INFO IN (SELECT TM_IDX FROM TPSSM46 WHERE ST_NO = :tpssm10.st_no))
+				AND TM_IDX_INFO IN (SELECT TM_IDX FROM TPSSM46 WHERE ST_NO = :tpssm40.st_no)
+				FETCH  FIRST 1 ROWS ONLY
+					;
+			if (sqlca.sqlcode == M_NO_DATA_FOUND)						
+			{
+				EDLog(1,1,"没有在混浇基表中找到对应规则。");
+			}			
+			else
+			{
+				strcpy(tpssm10.intermix_type, "2");
+				strcpy(tpssm10.intermix_flag_pono, "2");
+				strcpy(tpssm10.intermix_type_route, "200");
+			}
+		}
+		else
+		{
+			strcpy(tpssm10.intermix_type, "1");
+			strcpy(tpssm10.intermix_flag_pono, "1");
+			strcpy(tpssm10.intermix_type_route, "100");
+		}
+		//20240927：实现1个出钢记号可以对多个索引的维护规则
+		//----------------混浇基表校验----------------end
+	}
+
+	if(0 == heat_confm_flag)
+	{
+		//if(0 == strcmp(tpssm10.intermix_flag_pono, "4"))//20250324新增：对识别为禁止混浇的处理
+		//{
+		//	EXEC SQL
+		//	  UPDATE  TPSSM10
+		//		 SET  INTERMIX_FLAG_PONO = :tpssm10.intermix_flag_pono
+		//	   WHERE  PONO = :tpssm10.pono
+		//	     AND  PONO_STATUS < 82
+		//	       ;
+		//	EXEC SQL
+		//	  UPDATE  TPSSM11
+		//		 SET  INTERMIX_FLAG_PONO = :tpssm10.intermix_flag_pono
+		//	   WHERE  PONO = :tpssm10.pono
+		//		 AND  PONO_STATUS < 82
+		//		   ;
+		//	EXEC SQL
+		//	  UPDATE  TPSSM13
+		//		 SET  INTERMIX_FLAG_PONO = :tpssm10.intermix_flag_pono
+		//	   WHERE  PONO = :tpssm10.pono
+		//		 AND  PONO_STATUS < 82
+		//		   ;
+		//}//20250324
+		//更新混浇判断路径、等级
+		EXEC SQL
+			UPDATE  TPSSM10
+			   SET  STANDBY2 = :tpssm10.intermix_type,
+					STANDBY1 = :tpssm10.intermix_flag_pono,
+					INTERMIX_TYPE_ROUTE = :tpssm10.intermix_type_route,
+					STANDBY3 = :elm_calc_str
+			 WHERE  PONO = :tpssm10.pono
+			   AND  PONO_STATUS < 82
+					;
+	}
+	else if(1 == heat_confm_flag)
+	{
+		//更新实绩混浇分类
+		EXEC SQL
+			UPDATE  TPSSM40
+			   SET  INTERMIX_TYPE_FACT = :tpssm10.intermix_type,
+			        INTERMIX_TYPE_FACT_ROUTE = :tpssm10.intermix_type_route,
+					STANDBY3 = :elm_calc_str
+			 WHERE  PONO = :tpssm10.pono
+			     ;
+	}
+
+	//返回值
+	bcls_ret->SetColName(1, 1, "intermix_type");
+	bcls_ret->SetColVal(1, 1, "intermix_type", tpssm10.intermix_type);
+
+	doFlag = 0;
+	goto l_return;  
+l_sqlerror:
+  EDLog(1, 1, "f_pssm_mix_type>database error! sqlcode=[%d]", sqlca.sqlcode);
+  s.sqlcode = sqlca.sqlcode;
+  s.flag = -1;
+  sprintf(s.msg, "%.*s", sqlca.sqlerrmc, sqlca.sqlerrml);
+  goto l_return;
+l_logicerror: //业务逻辑错误
+  s.flag = -1;
+  goto l_return;
+l_return:
+  EDLog(1,1, "---------------------------- f_pssm_mix_type() end ----------------------");
+  /* 返回系统参数 */
+  doFlag = s.flag;
+  bcls_ret->SetSYS(s);  
+  return doFlag;
+}
+
+int f_sqlString_creator(char use_diff[4],char refine_route_codechar1[21], char pono1[9], char pono4[9], char st_no10[21], char st_no40[21], char* sql_str)
+{
+	char sql_str1[200] = " ";
+	char sql_str2[200] = " ";
+	//char sql_str[500] = " ";
+	char v_table1[8] = " ";
+	char v_table2[8] = " ";
+	
+	int refine_len = 0;   //精炼路径长度
+
+	EXEC SQL INCLUDE SQLCA;
+	/* 在SQL语句中使用的变量 */
+	EXEC SQL BEGIN DECLARE SECTION; 
+		char st_sample_entr_no10[13] = " ";
+		char st_sample_no10[16] = " ";
+		char st_sample_entr_no40[13] = " ";
+		char st_sample_no40[16] = " ";
+		char pono10[9] = " ";
+		char pono40[9] = " ";
+		char refine_route_code10[21] = " ";
+		char st_sample_no1[16] = " ";
+		char st_sample_no2[16] = " ";
+	EXEC SQL END DECLARE SECTION;
+
+	strcpy(pono10, pono1);
+	strcpy(pono40, pono4);
+	strcpy(refine_route_code10, refine_route_codechar1);
+	//取本炉试样号
+	refine_len = strlen(refine_route_code10);
+	if(0 == refine_len || ' ' == refine_route_code10[refine_len-1] || '\0' == refine_route_code10[refine_len-1])
+	{
+		strcpy(st_sample_no1,"131");
+		strcpy(st_sample_no2,"133");
+	}
+	else if('L' == refine_route_code10[refine_len-1] || 'F' == refine_route_code10[refine_len-1])
+	{
+		strcpy(st_sample_no1,"144");
+		strcpy(st_sample_no2,"144");
+	}
+	else if('R' == refine_route_code10[refine_len-1] || 'H' == refine_route_code10[refine_len-1])
+	{
+		strcpy(st_sample_no1,"159");
+		strcpy(st_sample_no2,"162");
+	}
+
+	EXEC SQL 
+		SELECT  ST_SAMPLE_ENTR_NO,ST_SAMPLE_NO
+		   INTO  :st_sample_entr_no10,:st_sample_no10
+		   FROM  TQMTS24
+		 WHERE  PONO          = :pono10
+		     /*AND  ST_SAMPLE_DIV not in(1, 3, 4)
+			 AND  SUBSTR(ST_SAMPLE_NO, 1, 3) > 120*/
+			 /*AND  SUBSTR(ST_SAMPLE_NO, 1, 3) in ('159', '162', '144', '164', '165', '168', '169', '174', '175', '176')*/
+			 AND  SUBSTR(ST_SAMPLE_NO, 1, 3) in (:st_sample_no1, :st_sample_no2, '164', '165', '168', '169')
+		 ORDER  BY  REP_ELM_SEL_FLAG DESC,ST_SAMPLE_DIV DESC,ST_SAMPLE_NO DESC
+		  FETCH  FIRST 1 ROWS ONLY
+		          ;
+	EDLog(1, 1, "----1------st_sample_entr_no10[%s]", st_sample_entr_no10);
+	if(sqlca.sqlcode == M_NO_DATA_FOUND)
+	{
+		strcpy(v_table1, "tqmts02");
+	}
+	else
+	{
+		strcpy(v_table1, "tqmts25");
+	}
+
+	//取上炉试样号 只取代表样
+	EXEC SQL 
+		SELECT  ST_SAMPLE_ENTR_NO,ST_SAMPLE_NO
+		   INTO  :st_sample_entr_no40,:st_sample_no40
+		   FROM  TQMTS24
+		 WHERE  PONO          = :pono40
+		     /*AND  ST_SAMPLE_DIV not in(1, 3, 4)
+			 AND  ST_SAMPLE_NO > 120*/
+			 /*AND  SUBSTR(ST_SAMPLE_NO, 1, 3) in ('159', '162', '144', '164', '165', '168', '169', '174', '175', '176')*/
+			 AND REP_ELM_SEL_FLAG = '1'
+		 ORDER  BY  REP_ELM_SEL_FLAG DESC,ST_SAMPLE_DIV DESC,ST_SAMPLE_NO DESC
+		  FETCH  FIRST 1 ROWS ONLY
+		          ;
+	EDLog(1, 1, "----2------st_sample_entr_no40[%s]", st_sample_entr_no40);
+	if(sqlca.sqlcode == M_NO_DATA_FOUND)
+	{
+		strcpy(v_table2, "tqmts02");
+	}
+	else
+	{
+		strcpy(v_table2, "tqmts25");
+	}
+
+	if(0 != strcmp("tqmts25",v_table1))
+	{
+		strcpy(sql_str1, "(SELECT ELM_CODE,ELM_STD_AIM AS ELM_ACT FROM TQMTS02 WHERE ST_NO = '");
+		strcat(sql_str1, st_no10);
+		strcat(sql_str1,"') AS a ");
+	}
+	else
+	{
+		strcpy(sql_str1, "(SELECT ELM_CODE,ELM_ACT FROM TQMTS25 WHERE ELM_ACT <999 AND ST_SAMPLE_ENTR_NO = '");
+		strcat(sql_str1, st_sample_entr_no10);
+		strcat(sql_str1, "' AND ST_SAMPLE_NO = '");
+		strcat(sql_str1, st_sample_no10);
+		strcat(sql_str1,"') AS a ");
+	}
+
+	if(0 != strcmp("tqmts25",v_table2))
+	{
+		strcpy(sql_str2, "(SELECT ELM_CODE,ELM_STD_AIM AS ELM_ACT FROM TQMTS02 WHERE ST_NO = '");
+		strcat(sql_str2, st_no40);
+		strcat(sql_str2,"') AS b ");
+	}
+	else
+	{
+		strcpy(sql_str2, "(SELECT ELM_CODE,ELM_ACT FROM TQMTS25 WHERE ELM_ACT <999 AND ST_SAMPLE_ENTR_NO = '");
+		strcat(sql_str2, st_sample_entr_no40);
+		strcat(sql_str2, "' AND ST_SAMPLE_NO = '");
+		strcat(sql_str2, st_sample_no40);
+		strcat(sql_str2,"') AS b ");
+	}
+	
+	//结合静态表查询
+	strcpy(sql_str, "SELECT t.ELM_CODE,t.ELM_DIFF,NVL(a.ELM_ACT,0),NVL(b.ELM_ACT,0) FROM((SELECT ELM_CODE,ELM_DIFF FROM TPSSMDA WHERE USE_DIFF = '");
+	strcat(sql_str, use_diff);
+	strcat(sql_str, "') AS t LEFT JOIN");
+	strcat(sql_str, sql_str1);
+	strcat(sql_str, "ON t.ELM_CODE = a.ELM_CODE LEFT JOIN");
+	strcat(sql_str, sql_str2);
+	strcat(sql_str, "ON t.ELM_CODE = b.ELM_CODE)");
+
+	//return sql_str;
+	return 0;
+
+l_sqlerror:
+	EDLog(1, 1, "f_sqlString_creator-->database error! sqlcode=[%d]", sqlca.sqlcode);
+	//return"";
+	strcpy(sql_str, "");
+	return -1;
+}
+
+/* ------------------------------------------------------------------ */
+/* 无量纲混浇评估实现                                                  */
+/* ------------------------------------------------------------------ */
+
+static void f_mix_trim(char *s)
+{
+	int n = strlen(s);
+	while(n > 0)
+	{
+		if((s[n-1] == ' ') || (s[n-1] == '\t'))
+		{
+			s[n-1] = '\0';
+			n--;
+		}
+		else
+		{
+			break;
+		}
+	}
+}
+
+static int f_mix_is_pti(const char *code)
+{
+	return (0 == strcmp(code, "048")) || (0 == strcmp(code, "051")) ||
+	       (0 == strcmp(code, "058")) || (0 == strcmp(code, "052")) ||
+	       (0 == strcmp(code, "093")) || (0 == strcmp(code, "096"));
+}
+
+static int f_mix_find_cfg(const MIX_ELM_CFG *cfg, int n, const char *code)
+{
+	int i;
+	for(i = 0; i < n; i++)
+	{
+		if(0 == strcmp(cfg[i].elm_code, code))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+static int f_mix_find_spec(const MIX_ELM_SPEC *spec, int n, const char *code)
+{
+	int i;
+	for(i = 0; i < n; i++)
+	{
+		if(spec[i].has && (0 == strcmp(spec[i].elm_code, code)))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+static int f_mix_find_eval(const MIX_ELM_EVAL *ev, int n, const char *code)
+{
+	int i;
+	for(i = 0; i < n; i++)
+	{
+		if(0 == strcmp(ev[i].elm_code, code))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+static double f_mix_scale(const char *code, double elm_diff,
+                          double val_cur, double val_pre,
+                          const MIX_ELM_CFG *cfg, int n_cfg,
+                          const MIX_ELM_SPEC *spec, int n_spec)
+{
+	int ci;
+	int si;
+	double scale = 0.0;
+	double scale_min = 0.0;
+	double m;
+
+	/* 1. 目标钢种公差半宽 */
+	si = f_mix_find_spec(spec, n_spec, code);
+	if((si >= 0) && (spec[si].elm_std_max > spec[si].elm_std_min))
+	{
+		scale = (spec[si].elm_std_max - spec[si].elm_std_min) / 2.0;
+	}
+
+	/* 2. 原工艺允许差兜底 */
+	if((scale <= 0.0) && (elm_diff > 0.0))
+	{
+		scale = elm_diff;
+	}
+
+	/* 3. 配置最小尺度 */
+	ci = f_mix_find_cfg(cfg, n_cfg, code);
+	if(ci >= 0)
+	{
+		scale_min = cfg[ci].scale_min;
+	}
+	if((scale <= 0.0) && (scale_min > 0.0))
+	{
+		scale = scale_min;
+	}
+
+	/* 4. 相对尺度兜底 */
+	if(scale <= 0.0)
+	{
+		m = fabs(val_cur);
+		if(fabs(val_pre) > m)
+		{
+			m = fabs(val_pre);
+		}
+		scale = (m > 1e-9) ? (m * 0.05) : 1e-6;
+	}
+
+	/* 5. 最终不低于配置下限 */
+	if((scale_min > 0.0) && (scale < scale_min))
+	{
+		scale = scale_min;
+	}
+
+	return scale;
+}
+
+const char *f_mix_route_c(const char *elm_code)
+{
+	if(0 == strcmp(elm_code, "012")) return "C21";
+	if(0 == strcmp(elm_code, "055")) return "C22";
+	if(0 == strcmp(elm_code, "064")) return "C23";
+	if(0 == strcmp(elm_code, "030")) return "C24";
+	if(0 == strcmp(elm_code, "PTi")) return "C25";
+	return "C99";
+}
+
+const char *f_mix_route_6(const char *elm_code)
+{
+	if(0 == strcmp(elm_code, "012")) return "D21";
+	if(0 == strcmp(elm_code, "055")) return "D22";
+	if(0 == strcmp(elm_code, "064")) return "D23";
+	if(0 == strcmp(elm_code, "C01")) return "D24";
+	if(0 == strcmp(elm_code, "030")) return "D26";
+	if(0 == strcmp(elm_code, "PTi")) return "D25";
+	return "D99";
+}
+
+const char *f_mix_route_7(const char *elm_code)
+{
+	if(0 == strcmp(elm_code, "012")) return "D11";
+	if(0 == strcmp(elm_code, "055")) return "D12";
+	if(0 == strcmp(elm_code, "064")) return "D13";
+	if(0 == strcmp(elm_code, "030")) return "D15";
+	return "D98";
+}
+
+int f_eval_mix_dimensionless(const char *use_diff, const char *refine_route_code,
+                             const char *pono_cur, const char *pono_pre,
+                             const char *st_no_cur, const char *st_no_pre,
+                             MIX_EVAL_RESULT *result)
+{
+	EXEC SQL INCLUDE SQLCA;
+
+	EXEC SQL BEGIN DECLARE SECTION;
+		char q_mode[8];
+		char q_route[21];
+		char q_pono_cur[9];
+		char q_pono_pre[9];
+		char q_st_cur[21];
+		char q_st_pre[21];
+		char sql_string[500];
+
+		char w_elm_code[8];
+		double w_weight;
+		double w_scale_min;
+		short w_scale_min_ind;
+		double w_hard;
+		short w_hard_ind;
+
+		char s_elm_code[8];
+		double s_min;
+		double s_max;
+		short s_min_ind;
+		short s_max_ind;
+
+		char e_elm_code[8];
+		double e_elm_diff;
+		double e_val_cur;
+		double e_val_pre;
+	EXEC SQL END DECLARE SECTION;
+
+	MIX_ELM_CFG cfg[MIX_MAX_ELM];
+	MIX_ELM_SPEC spec[MIX_MAX_ELM];
+	MIX_ELM_EVAL ev[MIX_MAX_ELM];
+	int n_cfg = 0;
+	int n_spec = 0;
+	int n_ev = 0;
+	int i;
+	int idx;
+	int pti_cnt = 0;
+	double pti_scale = 0.0;
+	double cur_pti = 0.0;
+	double pre_pti = 0.0;
+	double cur_C = 0.0;
+	double pre_C = 0.0;
+	double cur_Mn = 0.0;
+	double pre_Mn = 0.0;
+	int has_C = 0;
+	int has_Mn = 0;
+	double sum_w = 0.0;
+	double sum_wd = 0.0;
+	double dmax = 0.0;
+	double max_impact = -1.0;
+	int dom = -1;
+	double dmean;
+	double d_index;
+	int level;
+	int escalate = 0;
+	double delta;
+	double impact;
+
+	memset(cfg, 0, sizeof(cfg));
+	memset(spec, 0, sizeof(spec));
+	memset(ev, 0, sizeof(ev));
+	memset(result, 0, sizeof(MIX_EVAL_RESULT));
+
+	strncpy(q_mode, use_diff, 7);
+	q_mode[7] = '\0';
+	strncpy(q_route, refine_route_code, 20);
+	q_route[20] = '\0';
+	strncpy(q_pono_cur, pono_cur, 8);
+	q_pono_cur[8] = '\0';
+	strncpy(q_pono_pre, pono_pre, 8);
+	q_pono_pre[8] = '\0';
+	strncpy(q_st_cur, st_no_cur, 20);
+	q_st_cur[20] = '\0';
+	strncpy(q_st_pre, st_no_pre, 20);
+	q_st_pre[20] = '\0';
+	sql_string[0] = '\0';
+
+	/* 1. 元素权重配置；表不存在或为空时使用默认值 */
+	EXEC SQL WHENEVER SQLERROR CONTINUE;
+	EXEC SQL DECLARE c_mix_weight CURSOR FOR
+		SELECT ELM_CODE, WEIGHT, SCALE_MIN, HARD_DELTA
+		  FROM PSSM_ELM_WEIGHT;
+	EXEC SQL OPEN c_mix_weight;
+	if(sqlca.sqlcode >= 0)
+	{
+		for( ; ; )
+		{
+			EXEC SQL FETCH c_mix_weight
+			     INTO :w_elm_code, :w_weight,
+			          :w_scale_min:w_scale_min_ind,
+			          :w_hard:w_hard_ind;
+			if(sqlca.sqlcode == M_NO_DATA_FOUND) break;
+			if(sqlca.sqlcode < 0) break;
+			if(n_cfg >= MIX_MAX_ELM) break;
+
+			strncpy(cfg[n_cfg].elm_code, w_elm_code, 7);
+			cfg[n_cfg].elm_code[7] = '\0';
+			f_mix_trim(cfg[n_cfg].elm_code);
+			cfg[n_cfg].weight = w_weight;
+			cfg[n_cfg].scale_min = (w_scale_min_ind < 0) ? 0.0 : w_scale_min;
+			cfg[n_cfg].hard_delta = (w_hard_ind < 0) ? MIX_DEF_HARD : w_hard;
+			n_cfg++;
+		}
+		EXEC SQL CLOSE c_mix_weight;
+	}
+	EXEC SQL WHENEVER SQLERROR GOTO l_sqlerror;
+
+	/* 2. 当前炉目标钢种成分标准 */
+	EXEC SQL DECLARE c_mix_spec CURSOR FOR
+		SELECT ELM_CODE, ELM_STD_MIN, ELM_STD_MAX
+		  FROM TQMTS02
+		 WHERE ST_NO = :q_st_cur;
+	EXEC SQL OPEN c_mix_spec;
+	for( ; ; )
+	{
+		EXEC SQL FETCH c_mix_spec
+		     INTO :s_elm_code, :s_min:s_min_ind, :s_max:s_max_ind;
+		if(sqlca.sqlcode == M_NO_DATA_FOUND) break;
+		if(sqlca.sqlcode < 0) goto l_sqlerror;
+		if(n_spec >= MIX_MAX_ELM) break;
+
+		strncpy(spec[n_spec].elm_code, s_elm_code, 7);
+		spec[n_spec].elm_code[7] = '\0';
+		f_mix_trim(spec[n_spec].elm_code);
+		spec[n_spec].elm_std_min = (s_min_ind < 0) ? 0.0 : s_min;
+		spec[n_spec].elm_std_max = (s_max_ind < 0) ? 0.0 : s_max;
+		spec[n_spec].has = ((s_min_ind >= 0) && (s_max_ind >= 0) &&
+		                    (spec[n_spec].elm_std_max > spec[n_spec].elm_std_min));
+		n_spec++;
+	}
+	EXEC SQL CLOSE c_mix_spec;
+
+	/* 3. 取前后两炉实际成分（沿用原动态 SQL） */
+	if(0 != f_sqlString_creator(q_mode, q_route, q_pono_cur, q_pono_pre,
+	                            q_st_cur, q_st_pre, sql_string))
+	{
+		EDLog(1, 1, "f_eval_mix_dimensionless>f_sqlString_creator failed");
+		return -1;
+	}
+
+	EXEC SQL PREPARE stmt_mix_eval FROM :sql_string;
+	EXEC SQL DECLARE c_mix_eval CURSOR FOR stmt_mix_eval;
+	EXEC SQL OPEN c_mix_eval;
+
+	for( ; ; )
+	{
+		EXEC SQL FETCH c_mix_eval
+		     INTO :e_elm_code, :e_elm_diff, :e_val_cur, :e_val_pre;
+		if(sqlca.sqlcode == M_NO_DATA_FOUND) break;
+		if(sqlca.sqlcode < 0) goto l_sqlerror;
+
+		e_elm_code[7] = '\0';
+		f_mix_trim(e_elm_code);
+
+		/* PTi 元素只累计，不单独参与逐元素比较 */
+		if(f_mix_is_pti(e_elm_code))
+		{
+			cur_pti += e_val_cur;
+			pre_pti += e_val_pre;
+			pti_cnt++;
+			pti_scale += f_mix_scale(e_elm_code, e_elm_diff,
+			                         e_val_cur, e_val_pre,
+			                         cfg, n_cfg, spec, n_spec);
+			continue;
+		}
+
+		/* 静态表重复元素只取第一条 */
+		if(f_mix_find_eval(ev, n_ev, e_elm_code) >= 0)
+		{
+			continue;
+		}
+		if(n_ev >= MIX_MAX_ELM) break;
+
+		memset(&ev[n_ev], 0, sizeof(MIX_ELM_EVAL));
+		strncpy(ev[n_ev].elm_code, e_elm_code, 7);
+		ev[n_ev].elm_code[7] = '\0';
+		ev[n_ev].val_cur = e_val_cur;
+		ev[n_ev].val_pre = e_val_pre;
+		ev[n_ev].elm_diff = e_elm_diff;
+		idx = f_mix_find_cfg(cfg, n_cfg, e_elm_code);
+		ev[n_ev].weight = (idx >= 0) ? cfg[idx].weight : MIX_DEF_WEIGHT;
+		ev[n_ev].scale_min = (idx >= 0) ? cfg[idx].scale_min : 0.0;
+		ev[n_ev].hard_delta = (idx >= 0) ? cfg[idx].hard_delta : MIX_DEF_HARD;
+		ev[n_ev].scale = f_mix_scale(e_elm_code, e_elm_diff,
+		                             e_val_cur, e_val_pre,
+		                             cfg, n_cfg, spec, n_spec);
+		ev[n_ev].compared = 1;
+		n_ev++;
+
+		if(0 == strcmp(e_elm_code, "012"))
+		{
+			cur_C = e_val_cur;
+			pre_C = e_val_pre;
+			has_C = 1;
+		}
+		else if(0 == strcmp(e_elm_code, "055"))
+		{
+			cur_Mn = e_val_cur;
+			pre_Mn = e_val_pre;
+			has_Mn = 1;
+		}
+	}
+	EXEC SQL CLOSE c_mix_eval;
+
+	/* 4. PTi 合成元素 */
+	if((pti_cnt > 0) && (pti_scale > 0.0) && (n_ev < MIX_MAX_ELM))
+	{
+		memset(&ev[n_ev], 0, sizeof(MIX_ELM_EVAL));
+		strcpy(ev[n_ev].elm_code, "PTi");
+		ev[n_ev].val_cur = cur_pti;
+		ev[n_ev].val_pre = pre_pti;
+		ev[n_ev].elm_diff = 0.0;
+		idx = f_mix_find_cfg(cfg, n_cfg, "PTi");
+		ev[n_ev].weight = (idx >= 0) ? cfg[idx].weight : MIX_DEF_WEIGHT;
+		ev[n_ev].scale_min = 0.0;
+		ev[n_ev].hard_delta = (idx >= 0) ? cfg[idx].hard_delta : MIX_DEF_HARD;
+		ev[n_ev].scale = pti_scale;
+		ev[n_ev].compared = 1;
+		n_ev++;
+	}
+
+	/* 5. 汇总 delta / impact / D */
+	for(i = 0; i < n_ev; i++)
+	{
+		if((!ev[i].compared) || (ev[i].scale <= 0.0))
+		{
+			continue;
+		}
+		delta = fabs(ev[i].val_cur - ev[i].val_pre) / ev[i].scale;
+		impact = ev[i].weight * delta;
+		ev[i].delta = delta;
+		ev[i].impact = impact;
+
+		sum_w += ev[i].weight;
+		sum_wd += ev[i].weight * delta;
+		result->elem_cnt++;
+
+		if(delta > dmax)
+		{
+			dmax = delta;
+		}
+		if(impact > max_impact)
+		{
+			max_impact = impact;
+			dom = i;
+		}
+		if((ev[i].hard_delta > 0.0) && (delta >= ev[i].hard_delta))
+		{
+			escalate = 1;
+		}
+	}
+
+	dmean = (sum_w > 0.0) ? (sum_wd / sum_w) : 0.0;
+	d_index = MIX_ALPHA * dmax + (1.0 - MIX_ALPHA) * dmean;
+
+	if(d_index < MIX_LEVEL_D1) level = 1;
+	else if(d_index < MIX_LEVEL_D2) level = 2;
+	else if(d_index < MIX_LEVEL_D3) level = 3;
+	else if(d_index < MIX_LEVEL_D4) level = 4;
+	else level = 5;
+
+	/* 单元素硬阈值一票升级 */
+	if(escalate && (level < MIX_HARD_LEVEL))
+	{
+		level = MIX_HARD_LEVEL;
+	}
+
+	result->d_index = d_index;
+	result->d_mean = dmean;
+	result->d_max = dmax;
+	result->level = level;
+	result->escalate = escalate;
+	result->cur_C = cur_C;
+	result->pre_C = pre_C;
+	result->has_C = has_C;
+	result->cur_Mn = cur_Mn;
+	result->pre_Mn = pre_Mn;
+	result->has_Mn = has_Mn;
+	result->cur_PTi = cur_pti;
+	result->pre_PTi = pre_pti;
+	result->pti_cnt = pti_cnt;
+
+	if(dom >= 0)
+	{
+		strncpy(result->dominant, ev[dom].elm_code, 7);
+		result->dominant[7] = '\0';
+		result->dominant_impact = ev[dom].impact;
+		result->dominant_delta = ev[dom].delta;
+	}
+	else
+	{
+		result->dominant[0] = '\0';
+	}
+
+	sprintf(result->detail, "%d:%.2f:%s", result->level, result->d_index,
+	        (result->dominant[0] != '\0') ? result->dominant : "-");
+
+	EDLog(1, 1, "mix_dim mode[%s] D[%.4f] level[%d] dom[%s] delta[%.3f]",
+	      q_mode, result->d_index, result->level,
+	      result->dominant, result->dominant_delta);
+
+	return 0;
+
+l_sqlerror:
+	EDLog(1, 1, "f_eval_mix_dimensionless>database error! sqlcode=[%d]", sqlca.sqlcode);
+	return -1;
+}
